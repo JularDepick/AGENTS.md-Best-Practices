@@ -1,0 +1,94 @@
+name: 打包技能包并同步索引
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "src/**"
+      - "scripts/build_skill.py"
+      - "scripts/practices.py"
+      - "scripts/requirements.txt"
+      - "agents-md-best-practices/SKILL.md"
+      - ".github/workflows/package-skill.yml"
+  release:
+    types: ["published"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-skill-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 拉取仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装脚本依赖
+        run: python -m pip install --disable-pip-version-check -r scripts/requirements.txt
+      - name: 从 src 构造 md 并生成 SKILL.md 索引
+        run: python scripts/build_skill.py
+      - name: 回写 SKILL.md 到当前分支
+        if: github.event_name != 'release'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- agents-md-best-practices/SKILL.md; then
+            echo "SKILL.md 无变化"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- agents-md-best-practices/SKILL.md
+          git commit -m "更新技能包索引"
+          git push origin "HEAD:refs/heads/${BRANCH}"
+      - name: 打包技能包
+        id: package
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "release" ]; then
+            ZIP="SKILL-agents-md-best-practices-${GITHUB_REF_NAME}.zip"
+          else
+            ZIP="SKILL-agents-md-best-practices-${GITHUB_SHA::7}.zip"
+          fi
+          find agents-md-best-practices -type f \
+            -not -path '*/__pycache__/*' -not -name '*.pyc' -not -name '.DS_Store' \
+            -not -name '.gitkeep' -not -name '*.zip' \
+            -print | sort | zip -X -9 "${ZIP}" -@
+          test -s "${ZIP}"
+          unzip -l "${ZIP}" | grep -q 'agents-md-best-practices/SKILL.md'
+          unzip -l "${ZIP}" | grep -q 'agents-md-best-practices/md/'
+          echo "== ${ZIP} 内容 =="
+          unzip -l "${ZIP}"
+          echo "== SHA256 =="
+          sha256sum "${ZIP}"
+          {
+            echo "### ${ZIP}"
+            echo ""
+            echo '```'
+            unzip -l "${ZIP}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "zip=${ZIP}" >> "${GITHUB_OUTPUT}"
+      - name: 上传到 Release assets
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: gh release upload "${GITHUB_REF_NAME}" "${ZIP}" --clobber
+      - name: 上传分支打包产物
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-package-${{ github.sha }}
+          path: ${{ steps.package.outputs.zip }}
