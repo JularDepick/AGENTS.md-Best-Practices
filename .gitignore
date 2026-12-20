@@ -1,6 +1,17 @@
 # Agent Runtime
-/AGENTS.md
 /AGENTS*.md
+!/AGENTS.project.md
+.agent/
+.agents/
+version.index.md
+
+# temporary
+temp/
+tmp/
+
+# Python
+__pycache__/
+*.pyc
 
 # release
 release/
@@ -9,3 +20,7 @@ build/
 *.zip
 *.bat
 *.cmd
+
+# generated skill content
+/agents-md-best-practices/md/*
+!/agents-md-best-practices/md/.gitkeep
