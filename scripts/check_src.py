@@ -24,6 +24,9 @@ from practices import (
     INDEX_FILENAME,
     LEAF_DEPTH,
     README_FILENAME,
+    SKILL_DIRNAME,
+    SKILL_FILENAME,
+    SKILL_INDEX_HEADING,
     SRC_DIRNAME,
     collision_key,
     is_agents_document,
@@ -36,7 +39,7 @@ from practices import (
 
 REQUIRED_INDEX_FIELDS = ("title", "description")
 ALLOWED_INDEX_FIELDS = frozenset((*REQUIRED_INDEX_FIELDS, "tags"))
-RULE_CHANGE_PREFIXES = ("scripts/", ".github/workflows/")
+RULE_CHANGE_PREFIXES = ("scripts/", ".github/workflows/", ".github/scripts/")
 
 
 def relative_path(path: Path, root: Path) -> str:
@@ -60,6 +63,18 @@ def validate_path_segments(relative: str, root: Path, errors: Errors) -> None:
         problem = segment_problem(parts[index])
         if problem:
             errors.add("invalid_directory_name", "/".join(parts[: index + 1]), problem)
+
+
+def validate_skill_document(root: Path, errors: Errors) -> None:
+    skill_path = root / SKILL_DIRNAME / SKILL_FILENAME
+    rel = relative_path(skill_path, root)
+    try:
+        text = skill_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        errors.add("missing_index_heading", rel, f"无法读取 {SKILL_FILENAME}: {exc}")
+        return
+    if not any(line.strip() == SKILL_INDEX_HEADING for line in text.splitlines()):
+        errors.add("missing_index_heading", rel, f"{SKILL_FILENAME} 缺少索引标题: {SKILL_INDEX_HEADING}")
 
 
 def validate_index(index_path: Path, root: Path, errors: Errors) -> None:
@@ -148,6 +163,7 @@ def validate_collisions(leaf_dirs: list[Path], root: Path, errors: Errors, leaf_
 
 
 def validate_all(root: Path, errors: Errors, checked: set[str]) -> None:
+    validate_skill_document(root, errors)
     src_root = root / SRC_DIRNAME
     if not src_root.is_dir() or src_root.is_symlink():
         errors.add("missing_src_directory", SRC_DIRNAME, "缺少 src 目录")
@@ -216,6 +232,7 @@ def check_changed_symlinks(root: Path, src_changes: list[str], errors: Errors) -
 
 
 def validate_changed(root: Path, base_ref: str, errors: Errors, checked: set[str]) -> bool:
+    validate_skill_document(root, errors)
     try:
         entries = git_diff_entries(root, base_ref)
     except RuntimeError as exc:

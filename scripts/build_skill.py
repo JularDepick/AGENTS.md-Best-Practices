@@ -39,6 +39,7 @@ from practices import (
     iter_leaf_dirs,
     load_yaml_text,
     packaged_filename,
+    segment_problem,
 )
 
 TABLE_HEADER = (
@@ -90,10 +91,27 @@ def index_tags(metadata: dict[Any, Any], path: str) -> tuple[str, ...]:
     return tuple(tags)
 
 
+def validate_source_tree(src_root: Path, root: Path) -> None:
+    """Reject symlinks and non-portable directory names anywhere below src."""
+    pending = [src_root]
+    while pending:
+        directory = pending.pop(0)
+        for entry in sorted(directory.iterdir(), key=lambda item: item.name):
+            rel = relative_path(entry, root)
+            if entry.is_symlink():
+                raise BuildFailure("symlink_not_allowed", "打包输入不允许符号链接", rel)
+            if entry.is_dir():
+                problem = segment_problem(entry.name)
+                if problem:
+                    raise BuildFailure("invalid_directory_name", problem, rel)
+                pending.append(entry)
+
+
 def collect_documents(root: Path) -> list[PracticeDocument]:
     src_root = root / SRC_DIRNAME
     if not src_root.is_dir() or src_root.is_symlink():
         raise BuildFailure("missing_src_directory", "缺少 src 目录", SRC_DIRNAME)
+    validate_source_tree(src_root, root)
     leaves = iter_leaf_dirs(src_root)
     if not leaves:
         raise BuildFailure("no_practice_documents", "src 至少需要一个收录叶目录", SRC_DIRNAME)

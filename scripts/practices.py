@@ -71,7 +71,7 @@ def segment_problem(name: str) -> str | None:
     """Return a reason when a directory name is unsafe for portable skill archives."""
     if not name or name in (".", ".."):
         return "目录名不能为空或为相对路径标记"
-    if any(ord(char) < 32 or char in '<>:"\\|?*/' for char in name):
+    if any(unicodedata.category(char) == "Cc" or char in '<>:"\\|?*/' for char in name):
         return "目录名包含控制字符或 Windows 非法字符"
     if name.endswith((" ", ".")):
         return "目录名不能以空格或点结尾"
