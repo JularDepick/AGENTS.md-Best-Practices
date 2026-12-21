@@ -42,7 +42,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-A pull request must keep at least one valid leaf directory. Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or values that YAML interprets as booleans or numbers unless they are quoted strings.
+A pull request must keep at least one valid leaf directory. Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or values that YAML interprets as booleans, numbers, dates, or null unless they are quoted strings.
 
 ## Reporting Issues
 
@@ -59,13 +59,14 @@ python scripts/build_skill.py --target package
 
 The generated index in `SKILL.md` and files in `agents-md-best-practices/md/` are maintained by CI. Do not hand-edit the generated index section or commit `md/` copies. Running the build commands locally is only for verification; revert generated output before committing.
 
-Pull requests run the `检查 src 收录变动` workflow. It validates the changed leaves, or the full collection when validation scripts or workflows change, then writes a summary to the Actions job summary. Resolve every error before requesting review.
+Pull requests run the `检查 src 收录变动` workflow. It validates the changed leaves, or the full collection when files under `scripts/`, `.github/workflows/`, or `.github/scripts/` change, then writes a summary to the Actions job summary. Resolve every error before requesting review.
 
 ## Pull Request Checklist
 
-- [ ] The change is focused and linked to an issue when applicable.
+- [ ] I have read the Contributing Guide and the Code of Conduct.
+- [ ] The change is focused on one topic and linked to an issue when applicable.
 - [ ] `python scripts/check_src.py` passes locally.
-- [ ] New or changed leaf directories contain `AGENTS.md` and `index.yml`, plus any intended language versions.
+- [ ] New or changed leaf directories contain `AGENTS.md` and `index.yml`, plus any intended language versions, without unrelated files or symlinks.
 - [ ] No generated `md/` copies are committed and the generated index was not edited by hand.
 - [ ] Documentation and both language versions are updated when behavior or usage changes.
 - [ ] Unrelated formatting or refactoring is avoided.

@@ -42,7 +42,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-Pull Request 必须至少保留一个有效叶目录。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要让会被 YAML 解析为布尔或数字的值不加引号。
+Pull Request 必须至少保留一个有效叶目录。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要让会被 YAML 解析为布尔、数字、日期或空值(null)的内容不加引号。
 
 ## 报告问题
 
@@ -59,15 +59,16 @@ python scripts/build_skill.py --target package
 
 `SKILL.md` 的索引与 `agents-md-best-practices/md/` 中的文件由 CI 维护。不要手改生成的索引段落,也不要提交 `md/` 副本。本地运行构建命令只用于验证,提交前请还原生成输出。
 
-Pull Request 会运行 `检查 src 收录变动` 工作流。它会校验本次改动的叶目录;若改动涉及校验脚本或工作流,则校验整个收录集,并将摘要写入 Actions 任务摘要。请解决所有错误后再请求审阅。
+Pull Request 会运行 `检查 src 收录变动` 工作流。它会校验本次改动的叶目录;若改动涉及 `scripts/`、`.github/workflows/` 或 `.github/scripts/` 下的文件,则校验整个收录集,并将摘要写入 Actions 任务摘要。请解决所有错误后再请求审阅。
 
 ## Pull Request 检查清单
 
+- [ ] 我已阅读贡献指南与行为准则。
 - [ ] 变更聚焦单一主题,并在适用时关联 Issue。
 - [ ] 已在本地运行 `python scripts/check_src.py` 并通过。
-- [ ] 新增或修改的叶目录包含 `AGENTS.md` 与 `index.yml`,以及需要的语言版本。
+- [ ] 新增或修改的叶目录包含 `AGENTS.md` 与 `index.yml`,以及需要的语言版本,未放入无关文件或符号链接。
 - [ ] 未提交生成的 `md/` 副本,也未手改生成的索引。
-- [ ] 行为或用法变化时,已同时更新相关文档的中英文版本。
+- [ ] 行为或用法变化时,已同步更新相关文档的中英文版本。
 - [ ] 避免无关的格式调整或重构。
 
 ## 审阅与许可
