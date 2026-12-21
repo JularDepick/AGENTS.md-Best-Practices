@@ -17,7 +17,7 @@ A collection of general prompt engineering best practices that follows the [AGEN
 
 - Organizes entries by `primary category / secondary category / author`, with an `index.yml` beside every `AGENTS.md` for its title, description, and tags.
 - Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants, linking to `src/` in the repository view and to `md/` copies inside the skill package.
-- Validates `src/` structure and `index.yml` format on pull requests, running full validation when validation scripts or workflows change.
+- Validates `src/` structure and `index.yml` format on pull requests, running full validation when files under `scripts/`, `.github/workflows/`, or `.github/scripts/` change.
 - Rebuilds skill payloads from `src/` and writes the repository-view `SKILL.md` index back on branch pushes; uploads the skill archive to Release assets.
 
 ## Quick Start

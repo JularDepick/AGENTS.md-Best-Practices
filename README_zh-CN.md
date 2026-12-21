@@ -17,7 +17,7 @@
 
 - 按 `一级分类/二级分类/作者` 组织收录,每篇 `AGENTS.md` 旁以 `index.yml` 记录标题、简介与标签。
 - 提供 [SKILL.md](./agents-md-best-practices/SKILL.md) 技能入口;索引逐项列出主文件与可选语言版本,仓库中链接到 `src/` 源文件,技能包内链接到 `md/` 副本。
-- PR 自动校验 `src/` 收录结构与 `index.yml` 格式;改动校验脚本或工作流时执行全量校验。
+- PR 自动校验 `src/` 收录结构与 `index.yml` 格式;改动 `scripts/`、`.github/workflows/` 或 `.github/scripts/` 下的文件时执行全量校验。
 - 分支推送自动从 `src/` 构造技能包内容并回写 `SKILL.md` 的仓库版索引;Release 发布时上传技能包资产。
 
 ## 快速开始

@@ -34,7 +34,7 @@ src/
 | `tags` | 否 | 字符串数组或空 | 标签,每个元素单行非空且不重复;可省略或留空 |
 
 - 不允许未知字段与重复键。
-- 字段值必须是字符串;会被 YAML 解析为布尔、数字或日期的词需加引号,例如 `title: "on"`。
+- 字段值必须是字符串;会被 YAML 解析为布尔、数字、日期或空值(null)的内容需加引号,例如 `title: "on"`。
 
 示例:
 
@@ -55,7 +55,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-脚本以 JSON 输出结果;校验通过退出码为 0,校验不通过为 1,缺少 PyYAML 为 2。`--base-ref <引用>` 只检查该 Git 引用到 `HEAD` 之间的 `src/` 变动;若变动命中 `scripts/` 或 `.github/workflows/`,则改为全量校验已有收录。
+脚本以 JSON 输出结果;校验通过退出码为 0,校验不通过为 1,缺少 PyYAML 为 2。`--base-ref <引用>` 只检查该 Git 引用到 `HEAD` 之间的 `src/` 变动;若变动命中 `scripts/`、`.github/workflows/` 或 `.github/scripts/`,则改为全量校验已有收录。
 
 ## 本地构建
 
@@ -64,6 +64,6 @@ python scripts/build_skill.py --target repo
 python scripts/build_skill.py --target package
 ```
 
-`repo` 只重写 `SKILL.md` 索引,链接指向 `src/` 源文件,适合回写仓库;`package` 在 `agents-md-best-practices/md/` 生成副本,索引链接指向包内副本。构建脚本不做完整收录校验,但会在缺少必需文件、索引字段无效、链接目标冲突或写入失败时报错且不返回成功。
+`repo` 只重写 `SKILL.md` 索引,链接指向 `src/` 源文件,适合回写仓库;`package` 在 `agents-md-best-practices/md/` 生成副本,索引链接指向包内副本。构建脚本不做完整收录校验,但会在缺少必需文件、索引字段无效、链接目标冲突、`src/` 内存在符号链接或目录名不可移植、写入失败时报错且不返回成功。
 
 可修改的检查范围与命名约定见 [项目信息](../AGENTS.project.md) 与 `scripts/practices.py`。
