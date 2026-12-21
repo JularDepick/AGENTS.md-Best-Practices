@@ -24,20 +24,20 @@ By participating, you agree to follow the [Code of Conduct](./CODE_OF_CONDUCT.md
 ## Adding or Updating a Guideline
 
 1. Create or update a leaf directory at `src/<primary-category>/<secondary-category>/<author>/`.
-2. Add `AGENTS.md` with the guideline. Optional language versions use `AGENTS_<language>.md`, for example `AGENTS_zh-CN.md`.
-3. Add `index.yml` beside it:
+2. Add `AGENTS.md` with the guideline. Optional language versions use the exact filename pattern described in the src guide, for example `AGENTS_zh-CN.md`.
+3. Add `index.yml` beside it. Every tag must come from the allowed vocabulary in [`src/tags.json`](./src/tags.json):
 
 ```yaml
 title: Guideline title
 description:
   - en-US: One-line summary used in the generated index
 tags:
-  - example
+  - documentation
 url: ./AGENTS.md
 author: https://github.com/your-name
 ```
 
-4. Read the [src guide](./src/README.md) for the full metadata, naming, and directory constraints.
+4. Read the [src guide](./src/README.md) for the full metadata, local tag vocabulary, naming, and directory constraints.
 5. Run the local check from the repository root:
 
 ```text
@@ -45,7 +45,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-A leaf directory must contain `AGENTS.md` and `index.yml`. `description` is a list of locale mappings; `url` must be `./AGENTS.md` or an http/https URL whose path filename is `AGENTS.md` (the target content is not fetched or checked). Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or values that YAML interprets as booleans, numbers, dates, or null unless they are quoted strings. Incorrect directory structure is skipped with warnings; invalid metadata is reported as errors.
+A leaf directory must contain `AGENTS.md` and `index.yml`. `description` is a list of locale mappings; `url` must be `./AGENTS.md` or an http/https URL with a valid host and port whose path filename is `AGENTS.md` (the target content is not fetched or checked); each tag must belong to the allowed vocabulary in `src/tags.json`. Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or unquoted values that YAML interprets as booleans, numbers, dates, or null in text fields such as `title`, descriptions, tag items, or `url`. Optional `tags` and `author` may be omitted; explicit `null` is treated as absent for those optional fields. Incorrect leaf-level directory structure is skipped with warnings; invalid metadata or tags outside the vocabulary are errors.
 
 ## Reporting Issues
 
@@ -62,14 +62,15 @@ python scripts/build_skill.py --target package
 
 The generated index in `SKILL.md` and files in `agents-md-best-practices/md/` are maintained by CI. Do not hand-edit the generated index section or commit `md/` copies. Running the build commands locally is only for verification; revert generated output before committing.
 
-Pull requests run the `检查 src 收录变动` workflow. It validates the changed leaves, or the full collection when files under `scripts/`, `.github/workflows/`, or `.github/scripts/` change, then writes a summary to the Actions job summary. Resolve every error before requesting review.
+Pull requests run the `检查 src 收录变动` workflow. It validates the changed leaves, or the full collection when files under `scripts/`, `.github/workflows/`, `.github/scripts/`, or `src/tags.json` change, then writes a summary to the Actions job summary. Resolve every error before requesting review. A green check with warnings is not enough: structural warnings cause the affected leaf to be skipped, so review the summary and confirm `checked_leaves` includes your leaf and that no unexpected warnings remain.
 
 ## Pull Request Checklist
 
 - [ ] I have read the Contributing Guide and the Code of Conduct.
 - [ ] The change is focused on one topic and linked to an issue when applicable.
 - [ ] `python scripts/check_src.py` passes locally.
-- [ ] New or changed leaf directories contain `AGENTS.md` and `index.yml`, plus any intended language versions, without unrelated files or symlinks.
+- [ ] I reviewed warnings and confirmed my leaf is not skipped: `checked_leaves` includes it and no unexpected warnings remain.
+- [ ] New or changed leaf directories contain `AGENTS.md` and `index.yml`, plus any intended language versions, without unrelated files or symlinks; every tag belongs to `src/tags.json`.
 - [ ] No generated `md/` copies are committed and the generated index was not edited by hand.
 - [ ] Documentation and both language versions are updated when behavior or usage changes.
 - [ ] Unrelated formatting or refactoring is avoided.

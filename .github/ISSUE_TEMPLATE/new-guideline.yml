@@ -25,7 +25,7 @@ body:
     id: metadata
     attributes:
       label: 标题与简介 / Title and description
-      description: 可先给出 index.yml 的 title、description、tags、url 与 author;url 仅允许 ./AGENTS.md 或指向 AGENTS.md 的 http/https URL。
+      description: 可先给出 index.yml 的 title、description、tags、url 与 author;url 仅允许 ./AGENTS.md 或指向 AGENTS.md 的 http/https URL;tags 必须来自 src/tags.json 的允许词表。
       placeholder: |
         title: 标题
         description:
@@ -55,4 +55,8 @@ body:
         - label: "如已准备文件: 我已在仓库根目录运行 python scripts/check_src.py 并通过。"
           required: false
         - label: "如已准备文件: 我未提交生成的 md/ 副本,也未手改生成的索引。"
+          required: false
+        - label: "如已准备文件: 我的 tags 均来自 src/tags.json 的允许集合。"
+          required: false
+        - label: "如已准备文件: 我查看了校验 warnings,确认 checked_leaves 包含本次叶目录且没有预期外跳过。"
           required: false

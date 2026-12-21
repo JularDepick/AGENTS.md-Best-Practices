@@ -4,7 +4,7 @@
 
 We are committed to making participation in this project a welcoming and harassment-free experience for everyone, regardless of background, identity, experience, or ability.
 
-我们致力于让每个人都能无骚扰地参与本项目,不因背景、身份、经验或能力而受到区别对待。
+我们致力于为每个人提供受欢迎且无骚扰的参与体验,不因背景、身份、经验或能力而受到区别对待。
 
 ## 期望行为 / Expected Behavior
 
@@ -42,4 +42,4 @@ This code applies to all project spaces, including issues, pull requests, discus
 
 If you experience or witness unacceptable behavior, contact the project author privately through the contact details listed in [COPYRIGHT](./COPYRIGHT). Include relevant context, such as links or screenshots. Reports will be reviewed and kept confidential to the extent possible. Maintainers may take any action they consider appropriate, including a warning, removing content, or restricting participation.
 
-如果你经历或目睹了不可接受的行为,请通过 [COPYRIGHT](./COPYRIGHT) 中列出的联系方式私下联系项目作者,并尽量附上相关链接或截图等上下文。我们会在可行范围内为报告保密,并视情况采取警告、删除内容或限制参与等措施。
+如果你经历或目睹了不可接受的行为,请通过 [COPYRIGHT](./COPYRIGHT) 中列出的联系方式私下联系项目作者,并尽量附上相关链接或截图等上下文。我们会审阅报告,并在可行范围内为报告保密,同时视情况采取警告、删除内容或限制参与等措施。

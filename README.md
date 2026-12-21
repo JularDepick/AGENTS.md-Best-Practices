@@ -2,7 +2,7 @@
 
 # AGENTS.md-Best-Practices
 
-[![Version](https://img.shields.io/badge/Version-0.3.0-green)](https://github.com/JularDepick/AGENTS.md-Best-Practices/releases/tag/v0.3.0)
+[![Version](https://img.shields.io/badge/Version-0.4.0-green)](https://github.com/JularDepick/AGENTS.md-Best-Practices/releases/tag/v0.4.0)
 [![Copyright](https://img.shields.io/badge/Copyright-JularDepick-0066AA)](./COPYRIGHT)
 [![MIT](https://img.shields.io/badge/License-MIT-yellow)](./LICENSE)
 
@@ -16,8 +16,8 @@ A collection of general prompt engineering best practices that follows the [AGEN
 ## Features
 
 - Organizes entries by `primary category / secondary category / author`, with an `index.yml` beside every `AGENTS.md` for its title, localized descriptions, tags, source URL, and author.
-- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants, linking to `src/` in the repository view and to `md/` copies inside the skill package.
-- Validates `src/` structure and `index.yml` format on pull requests: structural issues are skipped with warnings, while invalid metadata fails the check. Runs full validation when files under `scripts/`, `.github/workflows/`, or `.github/scripts/` change.
+- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants. Local `./AGENTS.md` entries link to `src/` in the repository view and to `md/` copies inside the skill package; remote `url` entries link directly to that URL and still ship a copy.
+- Validates `src/` structure, `index.yml` metadata, and tags against `src/tags.json` on pull requests: leaf-level structural issues are skipped with warnings, while invalid metadata or tags fail the check. Runs full validation when files under `scripts/`, `.github/workflows/`, `.github/scripts/`, or `src/tags.json` change.
 - Rebuilds skill payloads from `src/` and writes the repository-view `SKILL.md` index back on branch pushes; uploads the skill archive to Release assets.
 
 ## Quick Start
@@ -32,7 +32,7 @@ Download `SKILL-agents-md-best-practices-<tag>.zip` from GitHub Releases, extrac
 
 ## Collection
 
-See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`: links point to `src/` in the repository view and to the packaged `md/` copies inside the skill archive.
+See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`: local `./AGENTS.md` entries point to `src/` in the repository view and to packaged `md/` copies inside the skill archive, while remote `url` entries link directly to that URL and still include a packaged copy.
 
 ## Contributing
 

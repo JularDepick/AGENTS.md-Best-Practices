@@ -15,11 +15,15 @@ __pycache__/
 
 # release
 release/
+releases/
 dist/
 build/
 *.zip
 *.bat
 *.cmd
+
+# version docs
+v*-*.md
 
 # generated skill content
 /agents-md-best-practices/md/*
