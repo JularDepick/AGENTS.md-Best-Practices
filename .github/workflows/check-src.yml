@@ -2,6 +2,7 @@ name: 检查 src 收录变动
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -21,7 +22,7 @@ jobs:
           python-version: "3.13"
       - name: 安装脚本依赖
         run: python -m pip install --disable-pip-version-check -r scripts/requirements.txt
-      - name: 检查 PR 产生的 src 变动
+      - name: 检查 PR 产生的变动
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python scripts/check_src.py --base-ref "${BASE_SHA}"
