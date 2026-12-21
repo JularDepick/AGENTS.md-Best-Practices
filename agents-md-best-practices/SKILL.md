@@ -12,4 +12,4 @@
 
 | 文档 | 一级分类 | 二级分类 | 作者 | 标签 | 简述 |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| [Agent开发时守则细则](../src/develop/general-methodology/JularDepick/AGENTS.md) | develop | general-methodology | JularDepick | git、文档、代码规范、前端、版本管理、通用 | 涵盖git规范、文档维护、代码规范、前端规范、版本管理等通用开发守则 |
+| [Agent开发时守则细则](../src/develop/general-methodology/JularDepick/AGENTS.md) | develop | general-methodology | [JularDepick](https://github.com/JularDepick) | git、文档、代码规范、前端、版本管理、通用 | zh-CN: 涵盖git规范、文档维护、代码规范、前端规范、版本管理等通用开发守则 |

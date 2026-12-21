@@ -1,5 +1,6 @@
 title: Agent开发时守则细则
-description: 涵盖git规范、文档维护、代码规范、前端规范、版本管理等通用开发守则
+description:
+  - zh-CN: 涵盖git规范、文档维护、代码规范、前端规范、版本管理等通用开发守则
 tags:
   - git
   - 文档
@@ -7,3 +8,5 @@ tags:
   - 前端
   - 版本管理
   - 通用
+url: ./AGENTS.md
+author: https://github.com/JularDepick

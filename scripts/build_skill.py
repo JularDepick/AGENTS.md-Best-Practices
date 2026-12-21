@@ -16,11 +16,13 @@ from urllib.parse import quote
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
 
 try:
     import yaml
 except ModuleNotFoundError:
-    print(json.dumps({"ok": False, "target": None, "documents": 0, "copied_files": [], "skill_updated": False, "errors": [{"code": "missing_dependency", "path": "", "message": "需要安装 PyYAML, 请执行 python -m pip install -r scripts/requirements.txt"}]}, ensure_ascii=False, indent=2))
+    print(json.dumps({"ok": False, "target": None, "documents": 0, "copied_files": [], "skill_updated": False, "errors": [{"code": "missing_dependency", "path": "", "message": "需要安装 PyYAML, 请执行 python -m pip install -r scripts/requirements.txt"}], "warnings": []}, ensure_ascii=False, indent=2))
     raise SystemExit(2)
 
 from practices import (
@@ -33,13 +35,13 @@ from practices import (
     SKILL_INDEX_HEADING,
     SRC_DIRNAME,
     collision_key,
+    discover_src,
     document_language,
-    is_agents_document,
+    inspect_leaf_structure,
     is_regular_file,
-    iter_leaf_dirs,
-    load_yaml_text,
+    load_practice_metadata,
+    make_issue,
     packaged_filename,
-    segment_problem,
 )
 
 TABLE_HEADER = (
@@ -55,8 +57,10 @@ class PracticeDocument:
     source_path: Path
     packaged_name: str
     title: str
-    description: str
+    descriptions: tuple[tuple[str, str], ...]
     tags: tuple[str, ...]
+    url: str
+    author: str | None
 
 
 class BuildFailure(Exception):
@@ -71,93 +75,46 @@ def relative_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def index_text(metadata: dict[Any, Any], key: str, path: str) -> str:
-    value = metadata.get(key)
-    if not isinstance(value, str) or not value.strip():
-        raise BuildFailure("index_invalid_field", f"{key} 必须是非空字符串", path)
-    if "\n" in value or "\r" in value:
-        raise BuildFailure("index_invalid_field", f"{key} 必须是单行字符串", path)
-    return value
-
-
-def index_tags(metadata: dict[Any, Any], path: str) -> tuple[str, ...]:
-    tags = metadata.get("tags")
-    if tags is None:
-        return ()
-    if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() or "\n" in tag or "\r" in tag for tag in tags):
-        raise BuildFailure("index_invalid_tags", "tags 必须是单行非空字符串数组", path)
-    if len(set(tags)) != len(tags):
-        raise BuildFailure("index_duplicate_tag", "tags 中存在重复值", path)
-    return tuple(tags)
-
-
-def validate_source_tree(src_root: Path, root: Path) -> None:
-    """Reject symlinks and non-portable directory names anywhere below src."""
-    pending = [src_root]
-    while pending:
-        directory = pending.pop(0)
-        for entry in sorted(directory.iterdir(), key=lambda item: item.name):
-            rel = relative_path(entry, root)
-            if entry.is_symlink():
-                raise BuildFailure("symlink_not_allowed", "打包输入不允许符号链接", rel)
-            if entry.is_dir():
-                problem = segment_problem(entry.name)
-                if problem:
-                    raise BuildFailure("invalid_directory_name", problem, rel)
-                pending.append(entry)
-
-
-def collect_documents(root: Path) -> list[PracticeDocument]:
+def collect_documents(root: Path) -> tuple[list[PracticeDocument], list[dict[str, str]]]:
     src_root = root / SRC_DIRNAME
     if not src_root.is_dir() or src_root.is_symlink():
         raise BuildFailure("missing_src_directory", "缺少 src 目录", SRC_DIRNAME)
-    validate_source_tree(src_root, root)
-    leaves = iter_leaf_dirs(src_root)
-    if not leaves:
-        raise BuildFailure("no_practice_documents", "src 至少需要一个收录叶目录", SRC_DIRNAME)
+    leaves, warnings = discover_src(src_root, root)
     documents: list[PracticeDocument] = []
-    owners: dict[str, Path] = {}
+    owners: dict[str, str] = {}
     for leaf_dir in leaves:
         leaf_rel = leaf_dir.relative_to(src_root)
-        main_path = leaf_dir / AGENTS_FILENAME
-        if main_path.is_symlink():
-            raise BuildFailure("symlink_not_allowed", "打包输入不允许符号链接", relative_path(main_path, root))
-        if not is_regular_file(main_path):
-            raise BuildFailure("missing_agents_file", "叶目录缺少 AGENTS.md", relative_path(main_path, root))
-        index_path = leaf_dir / INDEX_FILENAME
-        if index_path.is_symlink():
-            raise BuildFailure("symlink_not_allowed", "打包输入不允许符号链接", relative_path(index_path, root))
-        if not is_regular_file(index_path):
-            raise BuildFailure("missing_index_file", "叶目录缺少 index.yml", relative_path(index_path, root))
-        index_rel = relative_path(index_path, root)
-        try:
-            metadata = load_yaml_text(index_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError) as exc:
-            raise BuildFailure("index_unreadable", f"无法读取 index.yml: {exc}", index_rel) from exc
-        except yaml.YAMLError as exc:
-            raise BuildFailure("index_invalid_yaml", f"index.yml 不是合法 YAML: {exc}", index_rel) from exc
-        if not isinstance(metadata, dict):
-            raise BuildFailure("index_not_mapping", "index.yml 顶层必须是键值映射", index_rel)
-        title = index_text(metadata, "title", index_rel)
-        description = index_text(metadata, "description", index_rel)
-        tags = index_tags(metadata, index_rel)
-        sources: list[Path] = []
-        for entry in sorted(leaf_dir.iterdir(), key=lambda item: item.name):
-            if entry.is_symlink():
-                if entry.name == INDEX_FILENAME or is_agents_document(entry.name):
-                    raise BuildFailure("symlink_not_allowed", "打包输入不允许符号链接", relative_path(entry, root))
-                continue
-            if is_regular_file(entry) and is_agents_document(entry.name):
-                sources.append(entry)
-        sources.sort(key=lambda item: (item.name != AGENTS_FILENAME, item.name))
-        for source in sources:
+        docs, structural_issues = inspect_leaf_structure(leaf_dir, root)
+        if structural_issues:
+            warnings.extend(structural_issues)
+            continue
+        metadata, metadata_issues = load_practice_metadata(leaf_dir / INDEX_FILENAME, relative_path(leaf_dir / INDEX_FILENAME, root))
+        if metadata_issues:
+            for issue in metadata_issues:
+                warnings.append(make_issue(issue["code"], issue["path"], f"{issue['message']}, 已跳过该叶目录"))
+            continue
+        assert metadata is not None
+        docs.sort(key=lambda item: (item.name != AGENTS_FILENAME, item.name))
+        pending: list[tuple[Path, str, str]] = []
+        collision = False
+        local_keys: set[str] = set()
+        for source in docs:
             packaged = packaged_filename(leaf_rel, source.name)
             key = collision_key(packaged)
-            if key in owners:
-                raise BuildFailure("package_name_collision", f"技能包文件名冲突 {packaged}: {relative_path(owners[key], root)} 与 {relative_path(source, root)}", relative_path(source, root))
-            owners[key] = source
-            documents.append(PracticeDocument(leaf_rel, source.name, source, packaged, title, description, tags))
-    return documents
+            if key in owners or key in local_keys:
+                warnings.append(make_issue("package_name_collision", relative_path(source, root), f"技能包文件名冲突 {packaged}, 已跳过该叶目录"))
+                collision = True
+                break
+            local_keys.add(key)
+            pending.append((source, packaged, key))
+        if collision:
+            continue
+        for source, packaged, key in pending:
+            owners[key] = relative_path(source, root)
+            documents.append(PracticeDocument(leaf_rel, source.name, source, packaged, metadata.title, metadata.descriptions, metadata.tags, metadata.url, metadata.author))
+    if not documents:
+        warnings.append(make_issue("no_practice_documents", SRC_DIRNAME, "src 中没有可用的收录叶目录"))
+    return documents, warnings
 
 
 def escape_cell(value: str) -> str:
@@ -168,20 +125,46 @@ def escape_link_label(value: str) -> str:
     return escape_cell(value).replace("[", "\\[").replace("]", "\\]")
 
 
+def escape_link_destination(value: str) -> str:
+    return value.replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("|", "%7C").replace("<", "%3C").replace(">", "%3E")
+
+
+def is_http_url(value: str) -> bool:
+    return value.lower().startswith(("http://", "https://"))
+
+
+def format_descriptions(descriptions: tuple[tuple[str, str], ...]) -> str:
+    parts: list[str] = []
+    for locale, text in descriptions:
+        parts.append(f"{locale}: {text}" if locale else text)
+    return "<br>".join(parts)
+
+
 def render_rows(documents: list[PracticeDocument], target: str) -> list[str]:
     rows: list[str] = []
     for document in documents:
-        if target == "repo":
+        if is_http_url(document.url):
+            href = escape_link_destination(document.url)
+        elif target == "repo":
             href = "../src/" + quote(f"{document.leaf_rel.as_posix()}/{document.source_name}", safe="/")
         else:
             href = "./md/" + quote(document.packaged_name)
         language = document_language(document.source_name)
         label = document.title if language is None else f"{document.title} ({language})"
         tags_text = "、".join(document.tags)
+        author_name = document.leaf_rel.parts[2]
+        if document.author:
+            if is_http_url(document.author):
+                author_cell = f"[{escape_link_label(author_name)}]({escape_link_destination(document.author)})"
+            else:
+                author_cell = f"{escape_cell(author_name)} ({escape_cell(document.author)})"
+        else:
+            author_cell = escape_cell(author_name)
+        description_text = format_descriptions(document.descriptions)
         row = (
             f"| [{escape_link_label(label)}]({href}) "
-            f"| {escape_cell(document.leaf_rel.parts[0])} | {escape_cell(document.leaf_rel.parts[1])} | {escape_cell(document.leaf_rel.parts[2])} "
-            f"| {escape_cell(tags_text)} | {escape_cell(document.description)} |"
+            f"| {escape_cell(document.leaf_rel.parts[0])} | {escape_cell(document.leaf_rel.parts[1])} | {author_cell} "
+            f"| {escape_cell(tags_text)} | {escape_cell(description_text)} |"
         )
         rows.append(row)
     return rows
@@ -262,7 +245,7 @@ def install_package(root: Path, skill_path: Path, original: str, updated: str, s
 
 
 def build(root: Path, target: str) -> dict[str, Any]:
-    documents = collect_documents(root)
+    documents, warnings = collect_documents(root)
     rows = render_rows(documents, target)
     skill_path, original, updated = compose_skill_text(root, rows)
     if target == "repo":
@@ -283,6 +266,7 @@ def build(root: Path, target: str) -> dict[str, Any]:
         "copied_files": copied,
         "skill_updated": changed,
         "errors": [],
+        "warnings": warnings,
     }
 
 
@@ -294,7 +278,27 @@ def failure_payload(target: str, code: str, message: str, path: str) -> dict[str
         "copied_files": [],
         "skill_updated": False,
         "errors": [{"code": code, "path": path, "message": message}],
+        "warnings": [],
     }
+
+
+def escape_annotation_data(value: str) -> str:
+    return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def escape_annotation_property(value: str) -> str:
+    return escape_annotation_data(value).replace(":", "%3A").replace(",", "%2C")
+
+
+def emit_warnings(warnings: list[dict[str, str]]) -> None:
+    for issue in warnings:
+        code = str(issue.get("code", "warning"))
+        properties = [f"title={escape_annotation_property('打包提示 ' + code)}"]
+        path = issue.get("path")
+        if path:
+            properties.insert(0, f"file={escape_annotation_property(str(path))}")
+        message = escape_annotation_data(str(issue.get("message", "")))
+        print(f"::warning {','.join(properties)}::{message}", file=sys.stderr)
 
 
 def main() -> int:
@@ -311,6 +315,7 @@ def main() -> int:
         print(json.dumps(failure_payload(args.target, "build_failed", f"{type(exc).__name__}: {exc}", ""), ensure_ascii=False, indent=2))
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    emit_warnings(result.get("warnings") or [])
     return 0
 
 
