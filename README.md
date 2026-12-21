@@ -16,15 +16,15 @@ A collection of general prompt engineering best practices that follows the [AGEN
 ## Features
 
 - Organizes entries by `primary category / secondary category / author`, with an `index.yml` beside every `AGENTS.md` for its title, description, and tags.
-- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point for selecting and loading documents by index.
-- Validates `src/` structure and `index.yml` format on pull requests.
-- Rebuilds skill payloads from `src/` and writes the `SKILL.md` index back on branch pushes; uploads the skill archive to Release assets.
+- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants, linking to `src/` in the repository view and to `md/` copies inside the skill package.
+- Validates `src/` structure and `index.yml` format on pull requests, running full validation when validation scripts or workflows change.
+- Rebuilds skill payloads from `src/` and writes the repository-view `SKILL.md` index back on branch pushes; uploads the skill archive to Release assets.
 
 ## Quick Start
 
 ### As AGENTS.md
 
-Choose an `AGENTS.md` using the [src collection guide](./src/README.md) (Chinese), download it to your project root, start your local Agent, and prompt it to load the file.
+Choose an `AGENTS.md` from the [SKILL.md index](./agents-md-best-practices/SKILL.md#索引), download it to your project root, start your local Agent, and prompt it to load the file.
 
 ### As SKILL.md
 
@@ -32,7 +32,7 @@ Download `SKILL-agents-md-best-practices-<tag>.zip` from GitHub Releases, extrac
 
 ## Collection
 
-See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`.
+See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`: links point to `src/` in the repository view and to the packaged `md/` copies inside the skill archive.
 
 ## Contributing
 
@@ -43,7 +43,12 @@ Contributions are welcome:
 3. Improve documentation: refine existing documents or translations.
 4. Develop features: implement new features or improve workflows.
 
-Run `python scripts/check_src.py` from the repository root to check the collection locally. The script prints a JSON report.
+Install dependencies and check the collection locally from the repository root. The script prints a JSON report:
+
+```text
+python -m pip install -r scripts/requirements.txt
+python scripts/check_src.py
+```
 
 ## License
 

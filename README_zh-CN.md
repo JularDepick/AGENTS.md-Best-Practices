@@ -16,15 +16,15 @@
 ## 特性
 
 - 按 `一级分类/二级分类/作者` 组织收录,每篇 `AGENTS.md` 旁以 `index.yml` 记录标题、简介与标签。
-- 提供 [SKILL.md](./agents-md-best-practices/SKILL.md) 技能入口,按索引选择并加载文档。
-- PR 自动校验 `src/` 收录结构与 `index.yml` 格式。
-- 分支推送自动从 `src/` 构造技能包内容并回写 `SKILL.md` 索引;Release 发布时上传技能包资产。
+- 提供 [SKILL.md](./agents-md-best-practices/SKILL.md) 技能入口;索引逐项列出主文件与可选语言版本,仓库中链接到 `src/` 源文件,技能包内链接到 `md/` 副本。
+- PR 自动校验 `src/` 收录结构与 `index.yml` 格式;改动校验脚本或工作流时执行全量校验。
+- 分支推送自动从 `src/` 构造技能包内容并回写 `SKILL.md` 的仓库版索引;Release 发布时上传技能包资产。
 
 ## 快速开始
 
 ### 作为 AGENTS.md
 
-根据 [src 收录说明](./src/README.md) 选择合适的 `AGENTS.md`,下载到自己的项目根目录,运行本地 Agent 后提示加载即可。
+在 [SKILL.md 索引](./agents-md-best-practices/SKILL.md#索引) 中按分类选择合适的 `AGENTS.md`,下载到自己的项目根目录,运行本地 Agent 后提示加载即可。
 
 ### 作为 SKILL.md
 
@@ -32,7 +32,7 @@
 
 ## 收录内容
 
-完整索引见 [SKILL.md 的索引段落](./agents-md-best-practices/SKILL.md#索引),该段落由 CI 根据 `src/` 自动生成。
+完整索引见 [SKILL.md 的索引段落](./agents-md-best-practices/SKILL.md#索引),该段落由 CI 根据 `src/` 自动生成。仓库页面中的链接指向 `src/` 源文件,安装包中的链接指向随包生成的 `md/` 副本。
 
 ## 贡献指南
 
@@ -43,7 +43,12 @@
 3. 完善文档: 优化现有文档或翻译多语言版本。
 4. 功能开发: 实现新功能或优化工作流。
 
-在仓库根目录执行 `python scripts/check_src.py` 可手动检查收录,脚本输出 JSON 结果。
+在仓库根目录安装依赖并检查收录,脚本输出 JSON 结果:
+
+```text
+python -m pip install -r scripts/requirements.txt
+python scripts/check_src.py
+```
 
 ## 许可证
 
