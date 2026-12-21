@@ -25,12 +25,15 @@ body:
     id: metadata
     attributes:
       label: 标题与简介 / Title and description
-      description: 可先给出 index.yml 的 title、description 与 tags。
+      description: 可先给出 index.yml 的 title、description、tags、url 与 author;url 仅允许 ./AGENTS.md 或指向 AGENTS.md 的 http/https URL。
       placeholder: |
         title: 标题
-        description: 单行简介
+        description:
+          - zh-CN: 单行简介
         tags:
           - 标签
+        url: ./AGENTS.md
+        author: https://github.com/your-name
     validations:
       required: true
   - type: textarea

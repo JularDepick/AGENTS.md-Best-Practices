@@ -29,9 +29,12 @@
 
 ```yaml
 title: 收录标题
-description: 用于生成索引的单行简介
+description:
+  - zh-CN: 用于生成索引的单行简介
 tags:
   - 示例
+url: ./AGENTS.md
+author: https://github.com/your-name
 ```
 
 4. 阅读 [src 收录说明](./src/README.md) 了解完整元信息、命名与目录约束。
@@ -42,7 +45,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-Pull Request 必须至少保留一个有效叶目录。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要让会被 YAML 解析为布尔、数字、日期或空值(null)的内容不加引号。
+叶目录必须包含 `AGENTS.md` 与 `index.yml`。`description` 是语言到简介的映射数组;`url` 仅允许 `./AGENTS.md` 或路径文件名严格为 `AGENTS.md` 的 http/https URL(不读取目标内容)。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要让会被 YAML 解析为布尔、数字、日期或空值(null)的内容不加引号。不正确的目录结构会被跳过并输出 warning;元信息无效会作为 error 使校验不通过。
 
 ## 报告问题
 

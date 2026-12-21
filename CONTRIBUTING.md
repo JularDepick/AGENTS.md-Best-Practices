@@ -29,9 +29,12 @@ By participating, you agree to follow the [Code of Conduct](./CODE_OF_CONDUCT.md
 
 ```yaml
 title: Guideline title
-description: One-line summary used in the generated index
+description:
+  - en-US: One-line summary used in the generated index
 tags:
   - example
+url: ./AGENTS.md
+author: https://github.com/your-name
 ```
 
 4. Read the [src guide](./src/README.md) for the full metadata, naming, and directory constraints.
@@ -42,7 +45,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-A pull request must keep at least one valid leaf directory. Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or values that YAML interprets as booleans, numbers, dates, or null unless they are quoted strings.
+A leaf directory must contain `AGENTS.md` and `index.yml`. `description` is a list of locale mappings; `url` must be `./AGENTS.md` or an http/https URL whose path filename is `AGENTS.md` (the target content is not fetched or checked). Do not add symlinks or unrelated files to a leaf. Directory names must be portable; metadata must not contain unknown fields, duplicate YAML keys, or values that YAML interprets as booleans, numbers, dates, or null unless they are quoted strings. Incorrect directory structure is skipped with warnings; invalid metadata is reported as errors.
 
 ## Reporting Issues
 
