@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,7 @@ from practices import (
     load_tag_vocabulary,
     make_issue,
     packaged_filename,
+    is_remote_url,
 )
 
 TABLE_HEADER = (
@@ -64,6 +66,7 @@ class PracticeDocument:
     tags: tuple[str, ...]
     url: str
     author: str | None
+    content: bytes | None = None
 
 
 class BuildFailure(Exception):
@@ -79,7 +82,16 @@ def relative_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def collect_documents(root: Path) -> tuple[list[PracticeDocument], list[dict[str, str]]]:
+def fetch_remote_document(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "agents-md-best-practices-build"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = response.read()
+    if not data:
+        raise ValueError("远程 AGENTS.md 响应内容为空")
+    return data
+
+
+def collect_documents(root: Path, fetch_remote: bool = False) -> tuple[list[PracticeDocument], list[dict[str, str]]]:
     src_root = root / SRC_DIRNAME
     git_symlinks = load_git_symlink_paths(root)
     if not src_root.is_dir() or src_root.is_symlink() or SRC_DIRNAME in git_symlinks:
@@ -110,8 +122,26 @@ def collect_documents(root: Path) -> tuple[list[PracticeDocument], list[dict[str
             for tag in metadata.tags:
                 if tag not in allowed_tags:
                     warnings.append(make_issue("index_unexpected_tag", index_rel, f"标签 {tag!r} 不在 src/tags.json 的允许集合中 (软校验仅警告)"))
+        main_path = leaf_dir / AGENTS_FILENAME
+        local_main_exists = is_regular_file(main_path)
+        if not local_main_exists:
+            if is_remote_url(metadata.url):
+                docs.append(main_path)
+            else:
+                warnings.append(make_issue("missing_agents_file", relative_path(main_path, root), "叶目录缺少 AGENTS.md, 已跳过该叶目录"))
+                continue
+        remote_content: bytes | None = None
+        if fetch_remote and is_remote_url(metadata.url):
+            try:
+                remote_content = fetch_remote_document(metadata.url)
+            except Exception as exc:
+                if local_main_exists:
+                    warnings.append(make_issue("source_fetch_failed", index_rel, f"无法从 url 获取 AGENTS.md: {type(exc).__name__}: {exc}; 已回退到本地 AGENTS.md"))
+                else:
+                    warnings.append(make_issue("source_fetch_failed", index_rel, f"无法从 url 获取 AGENTS.md: {type(exc).__name__}: {exc}, 本地没有可回退的 AGENTS.md, 已跳过该叶目录"))
+                    continue
         docs.sort(key=lambda item: (item.name != AGENTS_FILENAME, item.name))
-        pending: list[tuple[Path, str, str]] = []
+        pending: list[tuple[Path, str, str, bytes | None]] = []
         collision = False
         local_keys: set[str] = set()
         for source in docs:
@@ -122,12 +152,13 @@ def collect_documents(root: Path) -> tuple[list[PracticeDocument], list[dict[str
                 collision = True
                 break
             local_keys.add(key)
-            pending.append((source, packaged, key))
+            content = remote_content if source.name == AGENTS_FILENAME else None
+            pending.append((source, packaged, key, content))
         if collision:
             continue
-        for source, packaged, key in pending:
+        for source, packaged, key, content in pending:
             owners[key] = relative_path(source, root)
-            documents.append(PracticeDocument(leaf_rel, source.name, source, packaged, metadata.title, metadata.descriptions, metadata.tags, metadata.url, metadata.author))
+            documents.append(PracticeDocument(leaf_rel, source.name, source, packaged, metadata.title, metadata.descriptions, metadata.tags, metadata.url, metadata.author, content=content))
     if not documents:
         warnings.append(make_issue("no_practice_documents", SRC_DIRNAME, "src 中没有可用的收录叶目录"))
     return documents, warnings
@@ -163,12 +194,12 @@ def format_descriptions(descriptions: tuple[tuple[str, str], ...]) -> str:
 def render_rows(documents: list[PracticeDocument], target: str) -> list[str]:
     rows: list[str] = []
     for document in documents:
-        if is_http_url(document.url):
-            href = escape_link_destination(document.url)
-        elif target == "repo":
-            href = "../src/" + quote(f"{document.leaf_rel.as_posix()}/{document.source_name}", safe="/")
-        else:
+        if target == "package":
             href = "./md/" + quote(document.packaged_name)
+        elif is_http_url(document.url):
+            href = escape_link_destination(document.url)
+        else:
+            href = "../src/" + quote(f"{document.leaf_rel.as_posix()}/{document.source_name}", safe="/")
         language = document_language(document.source_name)
         label = document.title if language is None else f"{document.title} ({language})"
         tags_text = "、".join(document.tags)
@@ -225,7 +256,8 @@ def stage_md(skill_dir: Path, md_dir: Path, documents: list[PracticeDocument]) -
         original_mode = md_dir.stat().st_mode & 0o7777 if md_dir.exists() else 0o755
         os.chmod(staging, original_mode)
         for document in documents:
-            (staging / document.packaged_name).write_bytes(document.source_path.read_bytes())
+            content = document.content if document.content is not None else document.source_path.read_bytes()
+            (staging / document.packaged_name).write_bytes(content)
         keep_path = md_dir / KEEP_FILENAME
         if is_regular_file(keep_path):
             shutil.copyfile(keep_path, staging / KEEP_FILENAME)
@@ -269,7 +301,7 @@ def install_package(root: Path, skill_path: Path, original: str, updated: str, s
 
 
 def build(root: Path, target: str) -> dict[str, Any]:
-    documents, warnings = collect_documents(root)
+    documents, warnings = collect_documents(root, fetch_remote=target == "package")
     try:
         rows = render_rows(documents, target)
         skill_path, original, updated = compose_skill_text(root, rows)

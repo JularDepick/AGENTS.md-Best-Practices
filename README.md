@@ -16,7 +16,7 @@ A collection of general prompt engineering best practices that follows the [AGEN
 ## Features
 
 - Organizes entries by `primary category / secondary category / author`, with an `index.yml` beside every `AGENTS.md` for its title, localized descriptions, tags, source URL, and author.
-- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants. Local `./AGENTS.md` entries link to `src/` in the repository view and to `md/` copies inside the skill package; remote `url` entries link directly to that URL and still ship a copy.
+- Provides the [SKILL.md](./agents-md-best-practices/SKILL.md) skill entry point; the index lists the main file and optional language variants. Local `./AGENTS.md` entries link to `src/` in the repository view and to `md/` copies inside the skill package. Remote `url` entries link to their source URL in the repository view; packaging fetches the `AGENTS.md` content and ships it as an `md/` copy, falling back to a local `AGENTS.md` when the fetch fails.
 - Validates `src/` structure, `index.yml` metadata, and tags against `src/tags.json` on pull requests: leaf-level structural issues are skipped with warnings, while invalid metadata or tags fail the check. Runs full validation when files under `scripts/`, `.github/workflows/`, `.github/scripts/`, or `src/tags.json` change.
 - Rebuilds skill payloads from `src/` and writes the repository-view `SKILL.md` index back on branch pushes; uploads the skill archive to Release assets.
 
@@ -32,7 +32,7 @@ Download `SKILL-agents-md-best-practices-<tag>.zip` from GitHub Releases, extrac
 
 ## Collection
 
-See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`: local `./AGENTS.md` entries point to `src/` in the repository view and to packaged `md/` copies inside the skill archive, while remote `url` entries link directly to that URL and still include a packaged copy.
+See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) for the complete list. CI generates that section from `src/`: local `./AGENTS.md` entries point to `src/` in the repository view, while remote `url` entries link to their source URL there. Inside the skill archive, both kinds of entries point to packaged `md/` copies; for remote entries, packaging fetches the `AGENTS.md` content from `url`, falling back to a local copy when the fetch fails.
 
 ## Contributing
 

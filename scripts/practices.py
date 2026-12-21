@@ -34,6 +34,10 @@ def make_issue(code: str, path: str, message: str) -> dict[str, str]:
     return {"code": code, "path": path, "message": message}
 
 
+def is_remote_url(value: str) -> bool:
+    return value.lower().startswith(("http://", "https://"))
+
+
 def is_agents_document(name: str) -> bool:
     """Return whether a filename is a main or language-variant practice document."""
     return name == AGENTS_FILENAME or AGENTS_VARIANT_PATTERN.fullmatch(name) is not None
@@ -142,9 +146,6 @@ def inspect_leaf_structure(leaf_dir: Path, root: Path, git_symlinks: set[str] | 
             issues.append(make_issue("unexpected_file", entry_rel, "叶目录只允许 AGENTS.md、可选的 AGENTS_<语言>.md 与 index.yml, 已跳过该叶目录"))
         elif is_agents_document(entry.name):
             documents.append(entry)
-    main_path = leaf_dir / AGENTS_FILENAME
-    if not is_regular_file(main_path) and not main_path.is_symlink():
-        issues.append(make_issue("missing_agents_file", main_path.relative_to(root).as_posix(), "叶目录缺少 AGENTS.md, 已跳过该叶目录"))
     index_path = leaf_dir / INDEX_FILENAME
     if not is_regular_file(index_path) and not index_path.is_symlink():
         issues.append(make_issue("missing_index_file", index_path.relative_to(root).as_posix(), "叶目录缺少 index.yml, 已跳过该叶目录"))

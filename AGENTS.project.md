@@ -22,10 +22,10 @@
 
 ## 架构
 
-- `src/` 是收录内容的唯一来源。叶目录存放 `AGENTS.md`、可选的 `AGENTS_<语言>.md` 与 `index.yml`。`index.yml` 保存 `title`、多语言 `description`、`tags`、`url` 与 `author`;`url` 仅允许 `./AGENTS.md` 或文件名严格为 `AGENTS.md` 的 http/https URL,不读取目标内容。
+- `src/` 是收录内容的唯一来源。叶目录存放 `index.yml`、本地来源时必需的 `AGENTS.md` 与可选的 `AGENTS_<语言>.md`。`index.yml` 保存 `title`、多语言 `description`、`tags`、`url` 与 `author`;`url` 是主 `AGENTS.md` 的来源,仅允许 `./AGENTS.md` 或文件名严格为 `AGENTS.md` 的 http/https URL。PR 校验不读取目标内容;远程 `url` 在打包时优先获取正文,失败时回退本地 `AGENTS.md`;叶目录可省略本地 `AGENTS.md`。
 - `src/tags.json` 由开发者及其 Agent 手动维护,顶层为“语言标记 -> 标签文案”对象数组,所有语言文案的并集构成 `index.yml` 的 tags 允许集合。PR 校验将其作为阻断 errors;SKILL 打包作为软校验 warnings(不跳过文档)。
 - `agents-md-best-practices/SKILL.md` 是技能入口,尾部的 `## 索引` 段落由构建脚本根据 `src/` 与 `index.yml` 生成。索引为每个主文件与语言版本各生成一行。
-- 索引有仓库与包内两种视图: 本地 `./AGENTS.md` 在 `--target repo` 下链接 `../src/` 源文件,在 `--target package` 下链接 `./md/` 副本;远程 `url` 直接链接到该地址。分支工作流回写仓库视图,zip 使用包内视图。
+- 索引有仓库与包内两种视图: 本地 `./AGENTS.md` 在 `--target repo` 下链接 `../src/` 源文件,远程 `url` 在仓库视图链接来源 URL;`--target package` 下两类条目都链接 `./md/` 副本,远程正文由打包时从 `url` 获取。分支工作流回写仓库视图,zip 使用包内视图。
 - `agents-md-best-practices/md/` 入库只保留 `.gitkeep`,不保存文档副本。打包时先在临时目录完成副本,再整体替换 `md/`,生成副本不进入版本控制。
 - `scripts/check_src.py` 负责 PR 变动校验与开发者手动校验;`scripts/build_skill.py` 负责构造技能包内容并刷新 `SKILL.md` 索引;`scripts/practices.py` 保存共享约定。
 - GitHub Actions 分两条流程: PR 触发收录校验;分支推送与 Release 发布触发技能包构建。
@@ -96,7 +96,7 @@ AGENTS.md-Best-Practices/
 
 - Release 发布的 `published` 事件触发同一工作流,在标签提交上执行 `--target package`;不提交或回写分支。
 - 压缩包命名为 `SKILL-agents-md-best-practices-<tag>.zip`;tag 中的 `/` 在文件名中替换为 `-`,通过 `gh release upload --clobber` 上传到原 tag 的 Release 资产。
-- 打包流程不执行完整收录校验。`build_skill.py` 跳过不合格的叶目录(结构、字段、`url`、`author`、包名冲突),把原因写入 JSON 的 `warnings` 并输出 `::warning` 注解到 CI 控制台;其余收录继续生成索引和副本。tags 超出 `src/tags.json` 允许集合是软校验:只追加 warning,文档仍进入技能包。`src/tags.json` 缺失或非法时构建记 warning 并跳过 tags 允许集合检查。只有缺少 `src/`、`SKILL.md` 缺少 `## 索引` 标题或写入失败等整体性错误才使构建失败;整体失败仍会带回已收集的 warnings 并输出注解,且不留下半写入的 `md/` 或索引。
+- 打包流程不执行完整收录校验。`build_skill.py --target package` 会从远程 `url` 获取主 `AGENTS.md` 正文并写入 `md/` 副本;获取失败时若本地存在 `AGENTS.md` 则回退本地文件,二者都不可用才记录 `source_fetch_failed` warning 并跳过该叶目录;其余收录继续。`index.yml` 与 `src/tags.json` 不进入技能包。`build_skill.py` 跳过不合格的叶目录(结构、字段、`url`、`author`、包名冲突),把原因写入 JSON 的 `warnings` 并输出 `::warning` 注解到 CI 控制台;其余收录继续生成索引和副本。tags 超出 `src/tags.json` 允许集合是软校验:只追加 warning,文档仍进入技能包。`src/tags.json` 缺失或非法时构建记 warning 并跳过 tags 允许集合检查。只有缺少 `src/`、`SKILL.md` 缺少 `## 索引` 标题或写入失败等整体性错误才使构建失败;整体失败仍会带回已收集的 warnings 并输出注解,且不留下半写入的 `md/` 或索引。
 
 ## 开发时配置文件
 
@@ -115,9 +115,9 @@ AGENTS.md-Best-Practices/
 - 技能包目录名 `agents-md-best-practices`,入口 `SKILL.md`,生成目录 `md/`,保留占位 `.gitkeep`,索引标题 `## 索引`。
 - 技能包内副本命名: `{一级分类}_{二级分类}_{作者}_{源文件名}`;多个语言版本各自成行,行标签在标题后附加 `(<语言>)`。
 - 分支 zip 命名: `SKILL-agents-md-best-practices-<实际构建提交的7位哈希>.zip`;Actions 产物命名: `skill-package-<实际构建提交的完整哈希>-<run_attempt>`。若回写期间远端推进,实际构建提交可能晚于触发提交。Release zip 命名: `SKILL-agents-md-best-practices-<tag>.zip`,其中 `/` 替换为 `-`。
-- 生成的索引表列依次为文档、一级分类、二级分类、作者、标签、简述。本地 `./AGENTS.md` 在仓库视图链接 `../src/...`,包内视图链接 `./md/...`;远程 http/https `url` 直接作为文档链接。`author` 为 http/https URL 时以作者目录名为文本渲染为链接。`description` 的多个语言项按 `语言: 简介` 用 `<br>` 连接展示。
+- 生成的索引表列依次为文档、一级分类、二级分类、作者、标签、简述。本地 `./AGENTS.md` 在仓库视图链接 `../src/...`,远程 http/https `url` 在仓库视图链接来源 URL;包内视图两类条目都链接 `./md/...`,远程条目正文由打包时从 `url` 获取。`author` 为 http/https URL 时以作者目录名为文本渲染为链接。`description` 的多个语言项按 `语言: 简介` 用 `<br>` 连接展示。
 - 技能目录、入口、文件名、索引标题、叶层级、变体模式、保留设备名与字段集合等常量集中在 `scripts/practices.py` 第 16 至 30 行的 `SRC_DIRNAME`、`SKILL_DIRNAME`、`MD_DIRNAME`、`SKILL_FILENAME`、`SKILL_INDEX_HEADING`、`AGENTS_FILENAME`、`INDEX_FILENAME`、`README_FILENAME`、`TAGS_FILENAME`、`KEEP_FILENAME`、`LEAF_DEPTH`、`AGENTS_VARIANT_PATTERN`、`WINDOWS_RESERVED_NAMES`、`INDEX_REQUIRED_FIELDS` 与 `INDEX_ALLOWED_FIELDS`。
-- 索引表的表头定义在 `scripts/build_skill.py` 第 50 行的 `TABLE_HEADER`。
+- 索引表的表头定义在 `scripts/build_skill.py` 第 52 行的 `TABLE_HEADER`。
 
 ## 版本号索引
 

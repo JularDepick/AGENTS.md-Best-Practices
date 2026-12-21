@@ -45,7 +45,7 @@ python -m pip install -r scripts/requirements.txt
 python scripts/check_src.py
 ```
 
-叶目录必须包含 `AGENTS.md` 与 `index.yml`。`description` 是语言到简介的映射数组;`url` 仅允许 `./AGENTS.md` 或主机与端口有效、路径文件名严格为 `AGENTS.md` 的 http/https URL(不读取目标内容);每个 tag 都必须属于 `src/tags.json` 的允许词表。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要在 `title`、简介、标签元素、`url` 等文本字段中使用未加引号且会被 YAML 解析为布尔、数字、日期或空值(null)的内容。可选的 `tags` 与 `author` 可以省略;显式 `null` 对这两个可选字段按省略处理。不正确的叶级目录结构会被跳过并输出 warning;元信息无效或标签超出允许词表会作为 error 使校验不通过。
+叶目录必须包含 `index.yml`。当 `url` 省略或为 `./AGENTS.md` 时,叶目录还必须包含 `AGENTS.md`。远程 http/https `url` 指明主 `AGENTS.md` 的来源:叶目录可省略本地 `AGENTS.md`,打包时从该 URL 获取文件并放入包内;获取失败时若本地存在 `AGENTS.md` 则回退本地文件。PR 校验只检查 URL 语法、主机、端口与文件名,不获取内容。`description` 是语言到简介的映射数组;每个 tag 都必须属于 `src/tags.json` 的允许词表。不要在叶目录添加符号链接或无关文件。目录名必须可跨平台移植;元信息不得包含未知字段、重复 YAML 键,也不要在 `title`、简介、标签元素、`url` 等文本字段中使用未加引号且会被 YAML 解析为布尔、数字、日期或空值(null)的内容。可选的 `tags` 与 `author` 可以省略;显式 `null` 对这两个可选字段按省略处理。不正确的叶级目录结构会被跳过并输出 warning;元信息无效或标签超出允许词表会作为 error 使校验不通过。
 
 ## 报告问题
 

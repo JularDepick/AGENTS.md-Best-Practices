@@ -20,6 +20,7 @@ except ModuleNotFoundError:
     raise SystemExit(2)
 
 from practices import (
+    AGENTS_FILENAME,
     INDEX_FILENAME,
     LEAF_DEPTH,
     SKILL_DIRNAME,
@@ -30,6 +31,8 @@ from practices import (
     collision_key,
     discover_src,
     inspect_leaf_structure,
+    is_regular_file,
+    is_remote_url,
     load_git_symlink_paths,
     load_practice_metadata,
     load_tag_vocabulary,
@@ -91,6 +94,13 @@ def validate_leaf(
         errors.extend(metadata_issues)
         return None
     assert metadata is not None
+    main_path = leaf_dir / AGENTS_FILENAME
+    if not is_regular_file(main_path) and not main_path.is_symlink():
+        if is_remote_url(metadata.url):
+            documents.append(main_path)
+        else:
+            warnings.add("missing_agents_file", relative_path(main_path, root), "叶目录缺少 AGENTS.md, 已跳过该叶目录")
+            return None
     if allowed_tags is not None:
         unexpected_tags = [tag for tag in metadata.tags if tag not in allowed_tags]
         if unexpected_tags:
@@ -229,9 +239,16 @@ def validate_changed(root: Path, base_ref: str, errors: Issues, warnings: Issues
         docs, structural_issues = inspect_leaf_structure(candidate, root, git_symlinks)
         if structural_issues:
             continue
-        _metadata, metadata_issues = load_practice_metadata(candidate / INDEX_FILENAME, relative_path(candidate / INDEX_FILENAME, root))
-        if not metadata_issues:
-            documents_by_leaf[leaf_rel_src] = docs
+        metadata, metadata_issues = load_practice_metadata(candidate / INDEX_FILENAME, relative_path(candidate / INDEX_FILENAME, root))
+        if metadata_issues:
+            continue
+        assert metadata is not None
+        main_path = candidate / AGENTS_FILENAME
+        if not is_regular_file(main_path) and not main_path.is_symlink():
+            if not is_remote_url(metadata.url):
+                continue
+            docs.append(main_path)
+        documents_by_leaf[leaf_rel_src] = docs
     for leaf_rel in sorted(affected_leaves):
         leaf_rel_root = f"{SRC_DIRNAME}/{leaf_rel}"
         leaf_dir = root / leaf_rel_root

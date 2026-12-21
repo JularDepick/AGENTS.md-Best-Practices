@@ -16,7 +16,7 @@
 ## 特性
 
 - 按 `一级分类/二级分类/作者` 组织收录,每篇 `AGENTS.md` 旁以 `index.yml` 记录标题、多语言简介、标签、来源 URL 与作者。
-- 提供 [SKILL.md](./agents-md-best-practices/SKILL.md) 技能入口;索引逐项列出主文件与可选语言版本。本地 `./AGENTS.md` 条目在仓库中链接到 `src/` 源文件,技能包内链接到 `md/` 副本;远程 `url` 条目直接链接到该 URL,包内仍保留副本。
+- 提供 [SKILL.md](./agents-md-best-practices/SKILL.md) 技能入口;索引逐项列出主文件与可选语言版本。本地 `./AGENTS.md` 条目在仓库中链接到 `src/` 源文件,技能包内链接到 `md/` 副本。远程 `url` 条目在仓库视图链接到来源 URL;打包时从该 URL 获取 `AGENTS.md` 正文并在包内生成 `md/` 副本,获取失败时回退到本地 `AGENTS.md`。
 - PR 自动校验 `src/` 收录结构、`index.yml` 元信息,并依据 `src/tags.json` 检查标签是否超出允许集合;叶级结构问题以 warning 跳过,元信息或标签错误使检查失败;改动 `scripts/`、`.github/workflows/`、`.github/scripts/` 下的文件或 `src/tags.json` 时执行全量校验。
 - 分支推送自动从 `src/` 构造技能包内容并回写 `SKILL.md` 的仓库版索引;Release 发布时上传技能包资产。
 
@@ -32,7 +32,7 @@
 
 ## 收录内容
 
-完整索引见 [SKILL.md 的索引段落](./agents-md-best-practices/SKILL.md#索引),该段落由 CI 根据 `src/` 自动生成。本地 `./AGENTS.md` 条目在仓库页面中指向 `src/` 源文件,安装包中指向随包生成的 `md/` 副本;远程 `url` 条目直接指向该 URL,包内仍保留副本。
+完整索引见 [SKILL.md 的索引段落](./agents-md-best-practices/SKILL.md#索引),该段落由 CI 根据 `src/` 自动生成。本地 `./AGENTS.md` 条目在仓库页面中指向 `src/` 源文件,远程 `url` 条目在仓库页面中指向来源 URL;安装包内两类条目都指向随包生成的 `md/` 副本,远程条目在打包时优先从 `url` 获取 `AGENTS.md` 正文,获取失败时回退到本地副本。
 
 ## 贡献指南
 
