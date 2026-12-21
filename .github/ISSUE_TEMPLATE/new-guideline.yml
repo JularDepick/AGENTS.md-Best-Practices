@@ -1,0 +1,54 @@
+name: 提交新收录 / New guideline
+description: 提议或提交一篇新的 AGENTS.md 最佳实践
+title: "[收录]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请阅读 [src 收录说明](https://github.com/JularDepick/AGENTS.md-Best-Practices/blob/main/src/README.md) 与 [贡献指南](https://github.com/JularDepick/AGENTS.md-Best-Practices/blob/main/CONTRIBUTING_zh-CN.md)。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 收录概要 / Summary
+      description: 这篇守则适用于什么场景,解决什么问题?
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: 拟收录位置 / Proposed location
+      placeholder: src/<一级分类>/<二级分类>/<作者>/
+    validations:
+      required: true
+  - type: textarea
+    id: metadata
+    attributes:
+      label: 标题与简介 / Title and description
+      description: 可先给出 index.yml 的 title、description 与 tags。
+      placeholder: |
+        title: 标题
+        description: 单行简介
+        tags:
+          - 标签
+    validations:
+      required: true
+  - type: textarea
+    id: languages
+    attributes:
+      label: 语言版本 / Language variants
+      description: 如有 AGENTS_<语言>.md 版本,请在此说明。
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 自检 / Checklist
+      options:
+        - label: 我已阅读贡献指南与 src 收录说明,并有权按 MIT 许可证贡献该内容。
+          required: true
+        - label: 叶目录包含 AGENTS.md 与 index.yml,没有符号链接或无关文件。
+          required: true
+        - label: 我已在仓库根目录运行 python scripts/check_src.py 并通过。
+          required: true
+        - label: 我未提交生成的 md/ 副本,也未手改生成的索引。
+          required: true

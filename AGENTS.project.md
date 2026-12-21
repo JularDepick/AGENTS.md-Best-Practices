@@ -9,6 +9,7 @@
 - 项目定位: 收录遵守 AGENTS.md 开放规范的通用提示词工程最佳实践,并以 Agent 技能包形式分发。
 - 当前收录: `develop/general-methodology/JularDepick` 下的一份通用开发守则。
 - 项目作者: [JularDepick](https://github.com/JularDepick)
+- 贡献入口: [CONTRIBUTING.md](./CONTRIBUTING.md)、[CONTRIBUTING_zh-CN.md](./CONTRIBUTING_zh-CN.md) 与 [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md);Issue 表单与 PR 模板位于 `.github/`。
 
 ## 技术栈
 
@@ -33,9 +34,17 @@
 ```text
 AGENTS.md-Best-Practices/
 ├── .github/
-│   └── workflows/
-│       ├── check-src.yml
-│       └── package-skill.yml
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug-report.yml
+│   │   ├── config.yml
+│   │   ├── feature-request.yml
+│   │   └── new-guideline.yml
+│   ├── scripts/
+│   │   └── render_check_result.py
+│   ├── workflows/
+│   │   ├── check-src.yml
+│   │   └── package-skill.yml
+│   └── pull_request_template.md
 ├── agents-md-best-practices/
 │   ├── SKILL.md
 │   └── md/
@@ -54,6 +63,9 @@ AGENTS.md-Best-Practices/
 │               └── index.yml
 ├── .gitignore
 ├── AGENTS.project.md
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── CONTRIBUTING_zh-CN.md
 ├── COPYRIGHT
 ├── LICENSE
 ├── README.md
@@ -68,6 +80,7 @@ AGENTS.md-Best-Practices/
 - 工作流以 `pull_request.base.sha` 为基准执行 `python scripts/check_src.py --base-ref <sha>`。一般只检查 `src/` 变动所在叶目录;若 PR 触及 `scripts/` 或 `.github/workflows/`,则对当前 `src/` 执行全量校验。
 - 校验覆盖目录结构、文件可移植名称、符号链接、重复 YAML 键、`index.yml` 字段与大小写折叠后的包名冲突;至少要求一个有效叶目录。
 - 校验结果以 JSON 输出;通过退出码为 0,不通过为 1,缺少 PyYAML 为 2。手动运行且不传 `--base-ref` 时检查整个 `src/`。
+- 同一 PR 的校验使用并发组并取消进行中的旧运行。工作流保存 JSON 报告,由 `.github/scripts/render_check_result.py` 在任务摘要中输出范围、叶目录与错误表,并把每条错误写成 GitHub 注解;最后按校验退出码决定任务状态。
 
 ### 索引同步与分支打包
 
@@ -86,8 +99,11 @@ AGENTS.md-Best-Practices/
 
 | 文件 | 作用 |
 |:---:|:---:|
-| `.github/workflows/check-src.yml` | PR 收录变动校验工作流 |
+| `.github/workflows/check-src.yml` | PR 收录变动校验、任务摘要与错误注解工作流 |
 | `.github/workflows/package-skill.yml` | 索引同步、分支打包与 Release 资产上传工作流 |
+| `.github/scripts/render_check_result.py` | 将校验 JSON 渲染为 GitHub Actions 任务摘要与错误注解 |
+| `.github/ISSUE_TEMPLATE/*.yml` | 新增收录、问题反馈与功能建议的 Issue 表单及快速链接 |
+| `.github/pull_request_template.md` | 双语 PR 变更说明与贡献者自检清单 |
 | `scripts/requirements.txt` | 声明校验与构建脚本使用的 PyYAML 6.0.3 依赖 |
 | `.gitignore` | 忽略生成的 Markdown 副本,保留 `md/.gitkeep` 与 `AGENTS.project.md` |
 
@@ -124,10 +140,11 @@ python scripts/build_skill.py --target package
 | `scripts/build_skill.py` | 以 `--target repo` 或 `--target package` 重写索引,包内视图同时构造 `md/`;校验必需输入并原子写入,失败输出 JSON、退出码 1,缺少依赖 2 |
 | `scripts/practices.py` | 公用的目录、文件名、冲突键、目录名校验与重复键拒绝的 YAML 读取 |
 | `scripts/requirements.txt` | PyYAML 6.0.3 依赖声明 |
+| `.github/scripts/render_check_result.py` | 将校验 JSON 输出为 Actions 任务摘要与 `::error` 错误注解;报告格式错误时退出 1 |
 
 ## GitHub Actions 工作流
 
-- `.github/workflows/check-src.yml`: 在 `pull_request` 的 `opened`、`synchronize`、`reopened`、`edited` 上运行,检出完整历史,以 PR 基线提交执行校验脚本;权限为只读仓库内容。
+- `.github/workflows/check-src.yml`: 在 `pull_request` 的 `opened`、`synchronize`、`reopened`、`edited` 上运行,检出完整历史,以 PR 基线提交执行校验脚本;权限为只读仓库内容。PR 并发组启用取消旧运行,校验 JSON 经 `.github/scripts/render_check_result.py` 写入任务摘要并输出错误注解,再按退出码决定任务状态。
 - `.github/workflows/package-skill.yml`: 在列出的分支推送路径、Release 发布时运行;需要 `contents: write` 权限以回写 `SKILL.md`、推送提交并上传 Release 资产。
 - 分支推送运行先同步最新远端并重试回写仓库版索引,随后生成包内视图并打包;使用引用级并发组并取消进行中的运行。
 - Release 发布运行在标签提交上生成包内索引,不提交分支,将压缩包上传到 Release 资产。

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 贡献指南 / Contributing guide
+    url: https://github.com/JularDepick/AGENTS.md-Best-Practices/blob/main/CONTRIBUTING.md
+    about: 提交前了解收录要求、本地检查与 PR 流程
+  - name: 中文贡献指南 / Chinese contributing guide
+    url: https://github.com/JularDepick/AGENTS.md-Best-Practices/blob/main/CONTRIBUTING_zh-CN.md
+    about: 了解收录要求、本地检查与 PR 流程
+  - name: 行为准则 / Code of Conduct
+    url: https://github.com/JularDepick/AGENTS.md-Best-Practices/blob/main/CODE_OF_CONDUCT.md
+    about: 参与项目前请阅读社区行为准则

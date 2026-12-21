@@ -36,12 +36,9 @@ See the [index section of SKILL.md](./agents-md-best-practices/SKILL.md#索引) 
 
 ## Contributing
 
-Contributions are welcome:
+Contributions are welcome! Read the [Contributing Guide](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md) before you start.
 
-1. Submit an entry: add `AGENTS.md` and its adjacent `index.yml` following the [src collection guide](./src/README.md) (Chinese).
-2. Report issues: open an Issue for bugs or improvements.
-3. Improve documentation: refine existing documents or translations.
-4. Develop features: implement new features or improve workflows.
+You can submit guidelines, report issues, improve documentation or translations, or work on validation, packaging, and workflows. For a new guideline, prepare an adjacent `index.yml` as described in the [src collection guide](./src/README.md) (Chinese).
 
 Install dependencies and check the collection locally from the repository root. The script prints a JSON report:
 

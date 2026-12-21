@@ -1,0 +1,61 @@
+name: 问题反馈 / Bug report
+description: 报告脚本、工作流、文档或构建产物中的问题
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请先搜索已有 Issue,并尽量提供可复现的信息。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述 / Problem description
+      description: 发生了什么,影响了哪个部分?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤或命令 / Steps or command
+      description: 给出最小复现步骤、输入文件或完整命令。
+      placeholder: |
+        1. ...
+        python scripts/check_src.py
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 / Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual result
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境 / Environment
+      placeholder: 操作系统、Python 版本、PyYAML 版本、使用的 Agent
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或 JSON 报告 / Logs or JSON report
+      description: 可粘贴报错、验证脚本输出或相关链接。
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 自检 / Checklist
+      options:
+        - label: 我已搜索已有 Issue,并确认这不是重复问题。
+          required: true
+        - label: 我已在最新代码上尝试复现。
+          required: true
