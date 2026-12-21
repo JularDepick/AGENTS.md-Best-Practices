@@ -1,0 +1,26 @@
+[
+  {
+    "zh-CN": "通用",
+    "en-US": "general"
+  },
+  {
+    "zh-CN": "git",
+    "en-US": "git"
+  },
+  {
+    "zh-CN": "文档",
+    "en-US": "documentation"
+  },
+  {
+    "zh-CN": "代码规范",
+    "en-US": "code style"
+  },
+  {
+    "zh-CN": "前端",
+    "en-US": "frontend"
+  },
+  {
+    "zh-CN": "版本管理",
+    "en-US": "version management"
+  }
+]

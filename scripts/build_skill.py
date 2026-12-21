@@ -34,12 +34,15 @@ from practices import (
     SKILL_FILENAME,
     SKILL_INDEX_HEADING,
     SRC_DIRNAME,
+    TAGS_FILENAME,
     collision_key,
     discover_src,
     document_language,
     inspect_leaf_structure,
     is_regular_file,
+    load_git_symlink_paths,
     load_practice_metadata,
+    load_tag_vocabulary,
     make_issue,
     packaged_filename,
 )
@@ -64,11 +67,12 @@ class PracticeDocument:
 
 
 class BuildFailure(Exception):
-    def __init__(self, code: str, message: str, path: str = "") -> None:
+    def __init__(self, code: str, message: str, path: str = "", warnings: list[dict[str, str]] | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.path = path
+        self.warnings = list(warnings or [])
 
 
 def relative_path(path: Path, root: Path) -> str:
@@ -77,23 +81,35 @@ def relative_path(path: Path, root: Path) -> str:
 
 def collect_documents(root: Path) -> tuple[list[PracticeDocument], list[dict[str, str]]]:
     src_root = root / SRC_DIRNAME
-    if not src_root.is_dir() or src_root.is_symlink():
+    git_symlinks = load_git_symlink_paths(root)
+    if not src_root.is_dir() or src_root.is_symlink() or SRC_DIRNAME in git_symlinks:
         raise BuildFailure("missing_src_directory", "缺少 src 目录", SRC_DIRNAME)
-    leaves, warnings = discover_src(src_root, root)
+    leaves, warnings = discover_src(src_root, root, git_symlinks)
+    tags_rel = f"{SRC_DIRNAME}/{TAGS_FILENAME}"
+    vocabulary, vocabulary_issues = load_tag_vocabulary(src_root / TAGS_FILENAME, tags_rel)
+    if vocabulary_issues:
+        for issue in vocabulary_issues:
+            warnings.append(make_issue(issue["code"], issue["path"], f"{issue['message']}, 软校验跳过 tags 允许集合检查"))
+    allowed_tags = vocabulary.allowed if vocabulary is not None else None
     documents: list[PracticeDocument] = []
     owners: dict[str, str] = {}
     for leaf_dir in leaves:
         leaf_rel = leaf_dir.relative_to(src_root)
-        docs, structural_issues = inspect_leaf_structure(leaf_dir, root)
+        docs, structural_issues = inspect_leaf_structure(leaf_dir, root, git_symlinks)
         if structural_issues:
             warnings.extend(structural_issues)
             continue
-        metadata, metadata_issues = load_practice_metadata(leaf_dir / INDEX_FILENAME, relative_path(leaf_dir / INDEX_FILENAME, root))
+        index_rel = relative_path(leaf_dir / INDEX_FILENAME, root)
+        metadata, metadata_issues = load_practice_metadata(leaf_dir / INDEX_FILENAME, index_rel)
         if metadata_issues:
             for issue in metadata_issues:
                 warnings.append(make_issue(issue["code"], issue["path"], f"{issue['message']}, 已跳过该叶目录"))
             continue
         assert metadata is not None
+        if allowed_tags is not None:
+            for tag in metadata.tags:
+                if tag not in allowed_tags:
+                    warnings.append(make_issue("index_unexpected_tag", index_rel, f"标签 {tag!r} 不在 src/tags.json 的允许集合中 (软校验仅警告)"))
         docs.sort(key=lambda item: (item.name != AGENTS_FILENAME, item.name))
         pending: list[tuple[Path, str, str]] = []
         collision = False
@@ -123,6 +139,10 @@ def escape_cell(value: str) -> str:
 
 def escape_link_label(value: str) -> str:
     return escape_cell(value).replace("[", "\\[").replace("]", "\\]")
+
+
+def escape_plain_text(value: str) -> str:
+    return escape_link_label(value).replace("<", "&lt;").replace(">", "&gt;")
 
 
 def escape_link_destination(value: str) -> str:
@@ -157,7 +177,7 @@ def render_rows(documents: list[PracticeDocument], target: str) -> list[str]:
             if is_http_url(document.author):
                 author_cell = f"[{escape_link_label(author_name)}]({escape_link_destination(document.author)})"
             else:
-                author_cell = f"{escape_cell(author_name)} ({escape_cell(document.author)})"
+                author_cell = f"{escape_cell(author_name)} ({escape_plain_text(document.author)})"
         else:
             author_cell = escape_cell(author_name)
         description_text = format_descriptions(document.descriptions)
@@ -183,11 +203,13 @@ def compose_skill_text(root: Path, rows: list[str]) -> tuple[Path, str, str]:
 
 
 def replace_text_atomic(path: Path, text: str) -> None:
+    original_mode = path.stat().st_mode & 0o7777 if path.exists() else 0o644
     handle_fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     temp_path = Path(temp_name)
     try:
         with os.fdopen(handle_fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
+        os.chmod(temp_path, original_mode)
         os.replace(temp_path, path)
     except BaseException:
         try:
@@ -200,6 +222,8 @@ def replace_text_atomic(path: Path, text: str) -> None:
 def stage_md(skill_dir: Path, md_dir: Path, documents: list[PracticeDocument]) -> Path:
     staging = Path(tempfile.mkdtemp(prefix=".md-build-", dir=skill_dir))
     try:
+        original_mode = md_dir.stat().st_mode & 0o7777 if md_dir.exists() else 0o755
+        os.chmod(staging, original_mode)
         for document in documents:
             (staging / document.packaged_name).write_bytes(document.source_path.read_bytes())
         keep_path = md_dir / KEEP_FILENAME
@@ -246,19 +270,23 @@ def install_package(root: Path, skill_path: Path, original: str, updated: str, s
 
 def build(root: Path, target: str) -> dict[str, Any]:
     documents, warnings = collect_documents(root)
-    rows = render_rows(documents, target)
-    skill_path, original, updated = compose_skill_text(root, rows)
-    if target == "repo":
-        copied: list[str] = []
-        changed = updated != original
-        if changed:
-            replace_text_atomic(skill_path, updated)
-    else:
-        skill_dir = root / SKILL_DIRNAME
-        md_dir = skill_dir / MD_DIRNAME
-        staging = stage_md(skill_dir, md_dir, documents)
-        changed = install_package(root, skill_path, original, updated, staging)
-        copied = [f"{SKILL_DIRNAME}/{MD_DIRNAME}/{document.packaged_name}" for document in documents]
+    try:
+        rows = render_rows(documents, target)
+        skill_path, original, updated = compose_skill_text(root, rows)
+        if target == "repo":
+            copied: list[str] = []
+            changed = updated != original
+            if changed:
+                replace_text_atomic(skill_path, updated)
+        else:
+            skill_dir = root / SKILL_DIRNAME
+            md_dir = skill_dir / MD_DIRNAME
+            staging = stage_md(skill_dir, md_dir, documents)
+            changed = install_package(root, skill_path, original, updated, staging)
+            copied = [f"{SKILL_DIRNAME}/{MD_DIRNAME}/{document.packaged_name}" for document in documents]
+    except BuildFailure as exc:
+        exc.warnings = warnings
+        raise
     return {
         "ok": True,
         "target": target,
@@ -270,7 +298,7 @@ def build(root: Path, target: str) -> dict[str, Any]:
     }
 
 
-def failure_payload(target: str, code: str, message: str, path: str) -> dict[str, Any]:
+def failure_payload(target: str, code: str, message: str, path: str, warnings: list[dict[str, str]] | None = None) -> dict[str, Any]:
     return {
         "ok": False,
         "target": target,
@@ -278,7 +306,7 @@ def failure_payload(target: str, code: str, message: str, path: str) -> dict[str
         "copied_files": [],
         "skill_updated": False,
         "errors": [{"code": code, "path": path, "message": message}],
-        "warnings": [],
+        "warnings": list(warnings or []),
     }
 
 
@@ -309,7 +337,9 @@ def main() -> int:
     try:
         result = build(args.root.resolve(), args.target)
     except BuildFailure as exc:
-        print(json.dumps(failure_payload(args.target, exc.code, exc.message, exc.path), ensure_ascii=False, indent=2))
+        payload = failure_payload(args.target, exc.code, exc.message, exc.path, exc.warnings)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        emit_warnings(payload["warnings"])
         return 1
     except Exception as exc:
         print(json.dumps(failure_payload(args.target, "build_failed", f"{type(exc).__name__}: {exc}", ""), ensure_ascii=False, indent=2))

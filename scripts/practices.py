@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import re
+import subprocess
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +21,7 @@ SKILL_INDEX_HEADING = "## 索引"
 AGENTS_FILENAME = "AGENTS.md"
 INDEX_FILENAME = "index.yml"
 README_FILENAME = "README.md"
+TAGS_FILENAME = "tags.json"
 KEEP_FILENAME = ".gitkeep"
 LEAF_DEPTH = 3
 AGENTS_VARIANT_PATTERN = re.compile(r"^AGENTS_[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\.md$")
@@ -88,10 +92,11 @@ def segment_problem(name: str) -> str | None:
     return None
 
 
-def discover_src(src_root: Path, root: Path) -> tuple[list[Path], list[dict[str, str]]]:
+def discover_src(src_root: Path, root: Path, git_symlinks: set[str] | None = None) -> tuple[list[Path], list[dict[str, str]]]:
     """Return leaf candidates at the expected depth and warnings for skipped structure."""
     leaves: list[Path] = []
     issues: list[dict[str, str]] = []
+    symlinks = git_symlinks or set()
 
     def rel(path: Path) -> str:
         return path.relative_to(root).as_posix()
@@ -99,7 +104,7 @@ def discover_src(src_root: Path, root: Path) -> tuple[list[Path], list[dict[str,
     def walk(directory: Path, depth: int) -> None:
         for entry in sorted(directory.iterdir(), key=lambda item: item.name):
             entry_rel = rel(entry)
-            if entry.is_symlink():
+            if entry.is_symlink() or entry_rel in symlinks:
                 issues.append(make_issue("symlink_not_allowed", entry_rel, "src 内不允许符号链接, 已跳过"))
                 continue
             if entry.is_dir():
@@ -111,8 +116,8 @@ def discover_src(src_root: Path, root: Path) -> tuple[list[Path], list[dict[str,
                     leaves.append(entry)
                 elif depth + 1 < LEAF_DEPTH:
                     walk(entry, depth + 1)
-            elif depth < LEAF_DEPTH and entry.name != README_FILENAME:
-                issues.append(make_issue("unexpected_file", entry_rel, "src 的非叶层级只允许目录和 README.md, 已跳过"))
+            elif depth < LEAF_DEPTH and entry.name != README_FILENAME and not (depth == 0 and entry.name == TAGS_FILENAME):
+                issues.append(make_issue("unexpected_file", entry_rel, "src 的非叶层级只允许目录、README.md 与根目录的 tags.json, 已跳过"))
             elif depth < LEAF_DEPTH:
                 continue
             else:
@@ -122,13 +127,14 @@ def discover_src(src_root: Path, root: Path) -> tuple[list[Path], list[dict[str,
     return sorted(leaves, key=lambda path: path.relative_to(src_root).as_posix()), issues
 
 
-def inspect_leaf_structure(leaf_dir: Path, root: Path) -> tuple[list[Path], list[dict[str, str]]]:
+def inspect_leaf_structure(leaf_dir: Path, root: Path, git_symlinks: set[str] | None = None) -> tuple[list[Path], list[dict[str, str]]]:
     """Return document files and structural warnings for one leaf candidate."""
     documents: list[Path] = []
     issues: list[dict[str, str]] = []
+    symlinks = git_symlinks or set()
     for entry in sorted(leaf_dir.iterdir(), key=lambda item: item.name):
         entry_rel = entry.relative_to(root).as_posix()
-        if entry.is_symlink():
+        if entry.is_symlink() or entry_rel in symlinks:
             issues.append(make_issue("symlink_not_allowed", entry_rel, "src 内不允许符号链接, 已跳过该叶目录"))
         elif entry.is_dir():
             issues.append(make_issue("unexpected_directory", entry_rel, "叶目录不能包含子目录, 已跳过该叶目录"))
@@ -145,23 +151,127 @@ def inspect_leaf_structure(leaf_dir: Path, root: Path) -> tuple[list[Path], list
     return documents, issues
 
 
+def load_git_symlink_paths(root: Path) -> set[str]:
+    """Return repository-relative paths tracked as symbolic links in the Git index."""
+    try:
+        completed = subprocess.run(["git", "-C", str(root), "ls-files", "--stage", "-z"], check=False, capture_output=True)
+    except OSError:
+        return set()
+    if completed.returncode != 0:
+        return set()
+    symlinks: set[str] = set()
+    for entry in completed.stdout.split(b"\0"):
+        if not entry or b"\t" not in entry:
+            continue
+        meta, raw_path = entry.split(b"\t", 1)
+        if meta.split()[:1] == [b"120000"]:
+            symlinks.add(raw_path.decode("utf-8", errors="replace"))
+    return symlinks
+
+
+def _hostname_problem(hostname: str) -> str | None:
+    if not hostname:
+        return "缺少主机名"
+    if ":" in hostname:
+        try:
+            ipaddress.IPv6Address(hostname)
+        except ValueError:
+            return "主机名不是有效的 IPv6 地址"
+        return None
+    labels = hostname.split(".")
+    if len(labels) == 4 and all(label.isdigit() for label in labels):
+        try:
+            ipaddress.IPv4Address(hostname)
+        except ValueError:
+            return "主机名不是有效的 IPv4 地址"
+        return None
+    try:
+        ascii_host = hostname.encode("idna").decode("ascii")
+    except UnicodeError:
+        return "主机名不是有效的域名"
+    if len(ascii_host) > 253:
+        return "主机名过长"
+    label_pattern = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+    for label in ascii_host.split("."):
+        if not label or label_pattern.fullmatch(label) is None:
+            return "主机名不是有效的域名"
+    return None
+
+
+def _http_url_problem(value: str, require_agents_filename: bool) -> str | None:
+    if value != value.strip() or any(char.isspace() or unicodedata.category(char) == "Cc" for char in value):
+        return "URL 不能包含空白或控制字符"
+    try:
+        parts = urlsplit(value)
+        hostname = parts.hostname
+        port = parts.port
+    except ValueError:
+        return "URL 格式无效"
+    if parts.scheme.lower() not in ("http", "https") or not hostname:
+        return "仅允许带有效主机的 http/https 协议 URL"
+    if parts.netloc.endswith(":"):
+        return "URL 端口不能为空"
+    if port is not None and not 1 <= port <= 65535:
+        return "URL 端口必须在 1 到 65535 之间"
+    problem = _hostname_problem(hostname)
+    if problem:
+        return problem
+    if require_agents_filename and parts.path.rsplit("/", 1)[-1] != "AGENTS.md":
+        return "url 指向的文件名必须是 AGENTS.md"
+    return None
+
+
 def index_url_problem(value: str) -> str | None:
     """Validate the url field: local ./AGENTS.md or an http(s) URL whose filename is AGENTS.md."""
     if value == "./AGENTS.md":
         return None
-    if value != value.strip() or any(char.isspace() or unicodedata.category(char) == "Cc" for char in value):
-        return "url 仅允许 ./AGENTS.md 或 http/https 协议的 URL, 且不能包含空白或控制字符"
+    return _http_url_problem(value, True)
+
+
+@dataclass(frozen=True)
+class TagVocabulary:
+    allowed: frozenset[str]
+    entries: tuple[dict[str, str], ...]
+
+
+def load_tag_vocabulary(tags_path: Path, rel: str) -> tuple[TagVocabulary | None, list[dict[str, str]]]:
+    """Load src/tags.json: a JSON array of locale-to-tag-label objects."""
+    if not tags_path.exists():
+        return None, [make_issue("tags_config_missing", rel, "缺少 src/tags.json 标签词表")]
+    if tags_path.is_symlink():
+        return None, [make_issue("symlink_not_allowed", rel, "src 内不允许符号链接, 已跳过")]
     try:
-        parts = urlsplit(value)
-        hostname = parts.hostname
-        _ = parts.port
-    except ValueError:
-        return "url 格式无效"
-    if parts.scheme.lower() not in ("http", "https") or not hostname:
-        return "url 仅允许 ./AGENTS.md 或带有效主机的 http/https 协议 URL"
-    if parts.path.rsplit("/", 1)[-1] != "AGENTS.md":
-        return "url 指向的文件名必须是 AGENTS.md"
-    return None
+        raw = tags_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        return None, [make_issue("tags_config_unreadable", rel, f"无法读取 tags.json: {exc}")]
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return None, [make_issue("tags_config_invalid_json", rel, f"tags.json 不是合法 JSON: {exc}")]
+    if not isinstance(data, list):
+        return None, [make_issue("tags_config_not_array", rel, "tags.json 顶层必须是数组")]
+    allowed: set[str] = set()
+    entries: list[dict[str, str]] = []
+    issues: list[dict[str, str]] = []
+    for index, item in enumerate(data):
+        if not isinstance(item, dict) or not item:
+            issues.append(make_issue("tags_config_invalid_entry", rel, f"tags.json[{index}] 必须是非空的语言到标签文案映射"))
+            continue
+        normalized: dict[str, str] = {}
+        for locale, label in item.items():
+            if not isinstance(locale, str) or not locale.strip() or "\n" in locale or "\r" in locale:
+                issues.append(make_issue("tags_config_invalid_entry", rel, f"tags.json[{index}] 的语言标记必须是非空单行字符串"))
+                continue
+            problem = _text_problem(label)
+            if problem:
+                issues.append(make_issue("tags_config_invalid_entry", rel, f"tags.json[{index}].{locale} {problem}"))
+                continue
+            normalized[locale] = label
+            allowed.add(label)
+        entries.append(normalized)
+    if issues:
+        return None, issues
+    return TagVocabulary(frozenset(allowed), tuple(entries)), []
 
 
 @dataclass(frozen=True)
@@ -275,6 +385,12 @@ def load_practice_metadata(index_path: Path, rel: str) -> tuple[PracticeMetadata
         problem = _text_problem(raw_author)
         if problem:
             issues.append(make_issue("index_invalid_author", rel, f"author {problem}"))
+        elif raw_author.lower().startswith(("http://", "https://")):
+            url_problem = _http_url_problem(raw_author, False)
+            if url_problem:
+                issues.append(make_issue("index_invalid_author", rel, f"author URL 无效: {url_problem}"))
+            else:
+                author = raw_author
         else:
             author = raw_author
 

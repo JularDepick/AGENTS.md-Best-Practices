@@ -26,10 +26,13 @@ from practices import (
     SKILL_FILENAME,
     SKILL_INDEX_HEADING,
     SRC_DIRNAME,
+    TAGS_FILENAME,
     collision_key,
     discover_src,
     inspect_leaf_structure,
+    load_git_symlink_paths,
     load_practice_metadata,
+    load_tag_vocabulary,
     make_issue,
     packaged_filename,
 )
@@ -67,54 +70,78 @@ def validate_skill_document(root: Path, errors: Issues) -> None:
         errors.add("missing_index_heading", rel, f"{SKILL_FILENAME} 缺少索引标题: {SKILL_INDEX_HEADING}")
 
 
-def validate_leaf(leaf_dir: Path, root: Path, errors: Issues, warnings: Issues, checked: set[str]) -> list[Path] | None:
+def validate_leaf(
+    leaf_dir: Path,
+    root: Path,
+    errors: Issues,
+    warnings: Issues,
+    checked: set[str],
+    allowed_tags: frozenset[str] | None = None,
+    git_symlinks: set[str] | None = None,
+) -> list[Path] | None:
     leaf_rel = relative_path(leaf_dir, root)
     checked.add(leaf_rel)
-    documents, structural_issues = inspect_leaf_structure(leaf_dir, root)
+    documents, structural_issues = inspect_leaf_structure(leaf_dir, root, git_symlinks)
     if structural_issues:
         warnings.extend(structural_issues)
         return None
-    metadata, metadata_issues = load_practice_metadata(leaf_dir / INDEX_FILENAME, relative_path(leaf_dir / INDEX_FILENAME, root))
+    index_rel = relative_path(leaf_dir / INDEX_FILENAME, root)
+    metadata, metadata_issues = load_practice_metadata(leaf_dir / INDEX_FILENAME, index_rel)
     if metadata_issues:
         errors.extend(metadata_issues)
         return None
+    assert metadata is not None
+    if allowed_tags is not None:
+        unexpected_tags = [tag for tag in metadata.tags if tag not in allowed_tags]
+        if unexpected_tags:
+            errors.add("index_unexpected_tag", index_rel, f"tags 超出 src/tags.json 的允许集合: {', '.join(unexpected_tags)}")
     return documents
 
 
 def collision_warnings(documents_by_leaf: dict[str, list[Path]], root: Path, warnings: Issues, affected: set[str] | None = None) -> None:
-    owners: dict[str, str] = {}
+    owners: dict[str, tuple[str, str]] = {}
     for leaf_rel in sorted(documents_by_leaf):
         documents = documents_by_leaf[leaf_rel]
         pending: list[tuple[str, Path]] = []
         local_keys: set[str] = set()
-        conflict = False
+        conflicts: list[tuple[str, Path, str]] = []
         for document in documents:
             packaged = packaged_filename(Path(leaf_rel), document.name)
             key = collision_key(packaged)
-            if key in owners or key in local_keys:
-                if affected is None or leaf_rel in affected:
+            if key in owners:
+                conflicts.append((packaged, document, owners[key][0]))
+            elif key in local_keys:
+                conflicts.append((packaged, document, leaf_rel))
+            else:
+                local_keys.add(key)
+                pending.append((key, document))
+        if conflicts:
+            involved = {leaf_rel, *(owner_leaf for _, _, owner_leaf in conflicts)}
+            if affected is None or bool(involved & affected):
+                for packaged, document, _owner_leaf in conflicts:
                     warnings.add("package_name_collision", relative_path(document, root), f"技能包文件名冲突 {packaged}, 已跳过该叶目录")
-                conflict = True
-                continue
-            local_keys.add(key)
-            pending.append((key, document))
-        if conflict:
             continue
         for key, document in pending:
-            owners[key] = relative_path(document, root)
+            owners[key] = (leaf_rel, relative_path(document, root))
 
 
 def validate_all(root: Path, errors: Issues, warnings: Issues, checked: set[str]) -> None:
     validate_skill_document(root, errors)
     src_root = root / SRC_DIRNAME
-    if not src_root.is_dir() or src_root.is_symlink():
+    git_symlinks = load_git_symlink_paths(root)
+    if not src_root.is_dir() or src_root.is_symlink() or SRC_DIRNAME in git_symlinks:
         errors.add("missing_src_directory", SRC_DIRNAME, "缺少 src 目录")
         return
-    leaves, discovery_issues = discover_src(src_root, root)
+    tags_rel = f"{SRC_DIRNAME}/{TAGS_FILENAME}"
+    vocabulary, vocabulary_issues = load_tag_vocabulary(src_root / TAGS_FILENAME, tags_rel)
+    if vocabulary_issues:
+        errors.extend(vocabulary_issues)
+    allowed_tags = vocabulary.allowed if vocabulary is not None else None
+    leaves, discovery_issues = discover_src(src_root, root, git_symlinks)
     warnings.extend(discovery_issues)
     documents_by_leaf: dict[str, list[Path]] = {}
     for leaf_dir in leaves:
-        documents = validate_leaf(leaf_dir, root, errors, warnings, checked)
+        documents = validate_leaf(leaf_dir, root, errors, warnings, checked, allowed_tags, git_symlinks)
         if documents is not None:
             documents_by_leaf[leaf_dir.relative_to(src_root).as_posix()] = documents
     collision_warnings(documents_by_leaf, root, warnings)
@@ -164,17 +191,23 @@ def validate_changed(root: Path, base_ref: str, errors: Issues, warnings: Issues
     changed_paths: set[str] = set()
     for _, old_path, new_path in entries:
         changed_paths.update((old_path, new_path))
-    if any(path.startswith(RULE_CHANGE_PREFIXES) for path in changed_paths):
+    tags_rel = f"{SRC_DIRNAME}/{TAGS_FILENAME}"
+    if any(path.startswith(RULE_CHANGE_PREFIXES) for path in changed_paths) or tags_rel in changed_paths:
         validate_all(root, errors, warnings, checked)
         return True
     src_changes = sorted(path for path in changed_paths if path == SRC_DIRNAME or path.startswith(f"{SRC_DIRNAME}/"))
     if not src_changes:
         return False
     src_root = root / SRC_DIRNAME
-    if not src_root.is_dir() or src_root.is_symlink():
+    git_symlinks = load_git_symlink_paths(root)
+    if not src_root.is_dir() or src_root.is_symlink() or SRC_DIRNAME in git_symlinks:
         errors.add("missing_src_directory", SRC_DIRNAME, "缺少 src 目录")
         return False
-    leaves, discovery_issues = discover_src(src_root, root)
+    vocabulary, vocabulary_issues = load_tag_vocabulary(src_root / TAGS_FILENAME, tags_rel)
+    if vocabulary_issues:
+        errors.extend(vocabulary_issues)
+    allowed_tags = vocabulary.allowed if vocabulary is not None else None
+    leaves, discovery_issues = discover_src(src_root, root, git_symlinks)
     for issue in discovery_issues:
         if is_related(issue["path"], changed_paths):
             warnings.add(issue["code"], issue["path"], issue["message"])
@@ -192,14 +225,18 @@ def validate_changed(root: Path, base_ref: str, errors: Issues, warnings: Issues
     for leaf_rel_src in sorted(candidate_leaves):
         if leaf_rel_src in affected_leaves:
             continue
-        docs, structural_issues = inspect_leaf_structure(candidate_leaves[leaf_rel_src], root)
-        if not structural_issues:
+        candidate = candidate_leaves[leaf_rel_src]
+        docs, structural_issues = inspect_leaf_structure(candidate, root, git_symlinks)
+        if structural_issues:
+            continue
+        _metadata, metadata_issues = load_practice_metadata(candidate / INDEX_FILENAME, relative_path(candidate / INDEX_FILENAME, root))
+        if not metadata_issues:
             documents_by_leaf[leaf_rel_src] = docs
     for leaf_rel in sorted(affected_leaves):
         leaf_rel_root = f"{SRC_DIRNAME}/{leaf_rel}"
         leaf_dir = root / leaf_rel_root
         if leaf_rel in candidate_leaves:
-            documents = validate_leaf(leaf_dir, root, errors, warnings, checked)
+            documents = validate_leaf(leaf_dir, root, errors, warnings, checked, allowed_tags, git_symlinks)
             if documents is not None:
                 documents_by_leaf[leaf_rel] = documents
         elif leaf_dir.is_symlink():
@@ -209,6 +246,8 @@ def validate_changed(root: Path, base_ref: str, errors: Issues, warnings: Issues
         elif leaf_dir.exists():
             warnings.add("invalid_leaf_path", leaf_rel_root, "叶目录路径必须是目录, 已跳过")
     collision_warnings(documents_by_leaf, root, warnings, affected=affected_leaves)
+    if not documents_by_leaf:
+        warnings.add("no_practice_documents", SRC_DIRNAME, "src 中没有可用的收录叶目录")
     return False
 
 
