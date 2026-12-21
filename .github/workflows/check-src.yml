@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -20,6 +21,18 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: 确定实际校验基线
+        id: base
+        env:
+          PAYLOAD_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="${PAYLOAD_BASE_SHA}"
+          parents=$(git rev-list --parents -n 1 HEAD | awk '{print NF - 1}')
+          if [ "${parents}" = "2" ]; then
+            base=$(git rev-parse HEAD^1)
+          fi
+          echo "base_sha=${base}" >> "${GITHUB_OUTPUT}"
+          echo "校验基线: ${base}"
       - name: 安装 Python
         uses: actions/setup-python@v5
         with:
@@ -29,7 +42,7 @@ jobs:
       - name: 运行收录校验
         id: validate
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.base.outputs.base_sha }}
         run: |
           set +e
           python scripts/check_src.py --base-ref "${BASE_SHA}" > "${RUNNER_TEMP}/check-result.json"
