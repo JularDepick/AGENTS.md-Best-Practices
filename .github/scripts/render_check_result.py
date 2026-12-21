@@ -36,6 +36,21 @@ def inline_code(value: object) -> str:
     return f"{fence}{padding}{text}{padding}{fence}"
 
 
+def validate_issue_list(value: Any, name: str) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise ValueError(f"{name} 必须是数组")
+    for index, issue in enumerate(value):
+        if not isinstance(issue, dict):
+            raise ValueError(f"{name}[{index}] 必须是对象")
+        for key in ("code", "message"):
+            if not isinstance(issue.get(key), str):
+                raise ValueError(f"{name}[{index}].{key} 必须是字符串")
+        path = issue.get("path")
+        if path is not None and not isinstance(path, str):
+            raise ValueError(f"{name}[{index}].path 必须是字符串")
+    return value
+
+
 def validate_report(result: Any) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError("报告顶层必须是对象")
@@ -47,18 +62,9 @@ def validate_report(result: Any) -> dict[str, Any]:
     leaves = result.get("checked_leaves")
     if not isinstance(leaves, list) or any(not isinstance(leaf, str) for leaf in leaves):
         raise ValueError("checked_leaves 必须是字符串数组")
-    errors = result.get("errors")
-    if not isinstance(errors, list):
-        raise ValueError("errors 必须是数组")
-    for index, error in enumerate(errors):
-        if not isinstance(error, dict):
-            raise ValueError(f"errors[{index}] 必须是对象")
-        for key in ("code", "message"):
-            if not isinstance(error.get(key), str):
-                raise ValueError(f"errors[{index}].{key} 必须是字符串")
-        path = error.get("path")
-        if path is not None and not isinstance(path, str):
-            raise ValueError(f"errors[{index}].path 必须是字符串")
+    validate_issue_list(result.get("errors"), "errors")
+    if "warnings" in result:
+        validate_issue_list(result["warnings"], "warnings")
     if "full_check" in result and not isinstance(result["full_check"], bool):
         raise ValueError("full_check 必须是布尔值")
     return result
@@ -70,38 +76,53 @@ def scope_label(result: dict[str, Any]) -> str:
     return "全量"
 
 
+def issue_table(issues: list[dict[str, Any]]) -> list[str]:
+    lines = ["| 错误码 | 路径 | 说明 |", "|:---:|:---:|:---:|"]
+    for issue in issues:
+        path = issue.get("path") or "-"
+        lines.append(f"| {inline_code(issue.get('code', ''))} | {inline_code(path)} | {cell(issue.get('message', ''))} |")
+    return lines
+
+
 def render_summary(result: dict[str, Any]) -> str:
     checked = result.get("checked_leaves") or []
     errors = result.get("errors") or []
+    warnings = result.get("warnings") or []
     lines = ["## 收录校验结果", "", f"状态: **{'通过' if result.get('ok') else '未通过'}**", ""]
     lines.append(f"- 检查范围: {scope_label(result)}")
     lines.append(f"- 检查叶目录: {len(checked)}")
     lines.append(f"- 错误数量: {len(errors)}")
+    lines.append(f"- 警告数量: {len(warnings)}")
     if result.get("full_check"):
         lines.append("- 触发全量校验: 校验脚本或工作流发生改动")
     if checked:
         lines.extend(["", "检查的叶目录:", ""])
         lines.extend(f"- {inline_code(leaf)}" for leaf in checked)
     if errors:
-        lines.extend(["", "### 错误", "", "| 错误码 | 路径 | 说明 |", "|:---:|:---:|:---:|"])
-        for error in errors:
-            path = error.get("path") or "-"
-            lines.append(f"| {inline_code(error.get('code', ''))} | {inline_code(path)} | {cell(error.get('message', ''))} |")
+        lines.extend(["", "### 错误", "", *issue_table(errors)])
+    if warnings:
+        lines.extend(["", "### 警告 (已跳过)", "", *issue_table(warnings)])
     lines.append("")
     return "\n".join(lines)
 
 
-def render_annotations(result: dict[str, Any]) -> list[str]:
+def render_issue_annotations(issues: list[dict[str, Any]], level: str, title_prefix: str) -> list[str]:
     lines: list[str] = []
-    for error in (result.get("errors") or [])[:MAX_ANNOTATIONS]:
-        code = str(error.get("code", "error"))
-        properties = [f"title={escape_property('收录校验 ' + code)}"]
-        path = error.get("path")
+    for issue in issues[:MAX_ANNOTATIONS]:
+        code = str(issue.get("code", "error"))
+        properties = [f"title={escape_property(title_prefix + code)}"]
+        path = issue.get("path")
         if path:
             properties.insert(0, f"file={escape_property(str(path))}")
-        message = escape_data(str(error.get("message", "")))
-        lines.append(f"::error {','.join(properties)}::{message}")
+        message = escape_data(str(issue.get("message", "")))
+        lines.append(f"::{level} {','.join(properties)}::{message}")
     return lines
+
+
+def render_annotations(result: dict[str, Any]) -> list[str]:
+    errors = result.get("errors") or []
+    warnings = result.get("warnings") or []
+    return [*render_issue_annotations(errors, "error", "收录校验 "), *render_issue_annotations(warnings, "warning", "收录提示 ")]
 
 
 def main() -> int:
@@ -127,9 +148,12 @@ def main() -> int:
         print(markdown)
     for line in annotations:
         print(line)
-    total = len(result.get("errors") or [])
-    if total > MAX_ANNOTATIONS:
-        print(f"共 {total} 条错误, 仅输出前 {MAX_ANNOTATIONS} 条注解; 完整错误表见任务摘要。")
+    errors = len(result.get("errors") or [])
+    warnings = len(result.get("warnings") or [])
+    if errors > MAX_ANNOTATIONS:
+        print(f"共 {errors} 条错误, 仅输出前 {MAX_ANNOTATIONS} 条注解; 完整错误表见任务摘要。")
+    if warnings > MAX_ANNOTATIONS:
+        print(f"共 {warnings} 条警告, 仅输出前 {MAX_ANNOTATIONS} 条注解; 完整警告表见任务摘要。")
     return 0
 
 
