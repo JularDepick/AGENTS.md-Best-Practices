@@ -77,4 +77,4 @@ Pull requests run the `检查 src 收录变动` workflow. It validates the chang
 
 ## Review and License
 
-Maintainers review pull requests and may request changes to keep the collection consistent. By contributing, you agree that your contributions are licensed under the [MIT License](./LICENSE).
+Maintainers review pull requests and may request changes to keep the collection consistent. By contributing, you agree that your contributions are licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE).

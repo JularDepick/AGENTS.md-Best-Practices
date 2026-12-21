@@ -77,4 +77,4 @@ Pull Request 会运行 `检查 src 收录变动` 工作流。它会校验本次�
 
 ## 审阅与许可
 
-维护者会审阅 Pull Request,并可能为保持收录一致而提出修改。你贡献的内容将按 [MIT 许可证](./LICENSE) 授权。
+维护者会审阅 Pull Request,并可能为保持收录一致而提出修改。你贡献的内容将按 [MIT + NO CLAUDE 许可证(MITNC-1.0)](./LICENSE) 授权。

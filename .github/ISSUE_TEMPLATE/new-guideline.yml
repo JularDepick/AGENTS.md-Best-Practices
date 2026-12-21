@@ -48,7 +48,7 @@ body:
     attributes:
       label: 自检 / Checklist
       options:
-        - label: 我已阅读贡献指南与 src 收录说明,并有权按 MIT 许可证贡献该内容。
+        - label: 我已阅读贡献指南与 src 收录说明,并有权按 MITNC-1.0 许可证贡献该内容。
           required: true
         - label: "如已准备文件: 叶目录包含 AGENTS.md 与 index.yml,没有符号链接或无关文件。"
           required: false

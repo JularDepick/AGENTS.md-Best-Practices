@@ -4,7 +4,7 @@
 
 [![Version](https://img.shields.io/badge/Version-0.4.0-green)](https://github.com/JularDepick/AGENTS.md-Best-Practices/releases/tag/v0.4.0)
 [![Copyright](https://img.shields.io/badge/Copyright-JularDepick-0066AA)](./COPYRIGHT)
-[![MIT](https://img.shields.io/badge/License-MIT-yellow)](./LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-orange)](./LICENSE)
 
 [[English]](./README.md)
 [[简体中文]](./README_zh-CN.md)
@@ -49,6 +49,6 @@ python scripts/check_src.py
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+This project is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE).
 
 Copyright &copy; 2026 [JularDepick](https://github.com/JularDepick). See [COPYRIGHT](./COPYRIGHT) for details.
